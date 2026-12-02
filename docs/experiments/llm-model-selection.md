@@ -39,7 +39,7 @@ Pass/fail each, record results in `docs/experiments/groq-gpt-oss-20b-spike.md`:
 5. Pacing: a request near the TPM limit gets 429 with `Retry-After`; the client pacer avoids it.
 6. Quality smoke: extraction accuracy on the 10 docs (value, unit, range, flag, provenance snippet) — not a gate yet, a baseline.
 7. Check whether the SDK accepts an injected HTTP transport (needed for scripted tests); otherwise use `httpx` directly.
-8. Re-read the data terms/DPA; record the wording.
+8. *(Optional, not part of the spike — decided in review)* Data terms/DPA review is **deferred until real (non-synthetic) data is ever considered**; the synthetic-only rule (R-16) is the control for now.
 If 2, 3 or 5 fail in a way the design cannot absorb, **stop and report** — no silent switch of provider.
 
 ## Alternative on record (not implemented)

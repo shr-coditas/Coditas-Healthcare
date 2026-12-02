@@ -105,7 +105,7 @@ Realities the client must absorb (R-33, R-39), confirmed or retired in the **M4 
   document whose prompt alone exceeds the per-minute budget is chunked by page via `get_page` or fails with `budget_exceeded` — never
   a tight retry loop.
 - **Data handling:** only **redacted synthetic** text is ever sent (R-16). Documented Groq terms (no retention by default, ≤30-day
-  troubleshooting logs, no training on Inputs/Outputs) are noted; free-tier-specific terms and DPA are unread.
+  troubleshooting logs, no training on Inputs/Outputs) are noted; free-tier-specific terms and DPA review is **deferred until non-synthetic data is considered** (R-16).
 - **Model/endpoint churn:** the spike confirms the model ID resolves; a vanished ID stops the build rather than silently switching
   provider.
 

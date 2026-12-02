@@ -255,7 +255,7 @@ you update §6.
 advertised together, request-level routing controls); a thin `LLMProvider` interface (v0.2 design, rejected by you);
 LiteLLM/LangChain. *Trade-offs / known risks:* free limits (possibly 8K tokens/min, 200K/day — unconfirmed) throttle
 experiments and the M6 evaluation (R-39); a 20B model's extraction quality is unmeasured (R-33); free-tier-specific data terms
-and the DPA are unread; a later second provider means refactoring one file.
+and the DPA are unreviewed (deferred until non-synthetic data is considered, R-16); a later second provider means refactoring one file.
 
 ### ADR-08 Grounding check as the hallucination guard (revised v0.2)
 *What:* every extracted field must carry **provenance** — source page plus a verbatim snippet of the *redacted* text
