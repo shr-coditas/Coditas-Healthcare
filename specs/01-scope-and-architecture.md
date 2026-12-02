@@ -132,6 +132,8 @@ CLAUDE.md §12 requires explaining each dependency. Nothing is installed until y
 | Dependency | Why | Alternative / trade-off |
 |------------|-----|-------------------------|
 | FastAPI + Uvicorn | Typed request/response models, auto OpenAPI docs (useful for learning), simple. | Flask: less typing help. Django: heavier than needed. |
+| `pydantic-settings` (M0) | One typed `Settings` object read from environment / `.env`; avoids hand-rolled config loading and scattered `os.environ`. Same maintainers as Pydantic. | Plain `os.environ` reads: no typing/validation, easy to scatter. |
+| `httpx` (dev/test, M0) | Required by FastAPI's `TestClient` for API tests; later the candidate HTTP client for the Groq integration (ADR-07). | `requests`: no `TestClient` support. |
 | Pydantic v2 | Schema = contract for LLM output *and* API; produces JSON Schema for the prompt. | Hand-rolled validation: more code, more bugs. |
 | SQLAlchemy 2 + Alembic + psycopg 3 | Mainstream Postgres stack, migrations are required by "document DB decisions". | Raw SQL: fine at this size but migrations/testing become manual. |
 | PyMuPDF (`fitz`) | One library for PDF text, word boxes, page rendering to images, **true** redaction (removes underlying text), encryption/JS detection. **License is AGPL** — fine for a local learning tool; must be re-assessed for any commercial use. | `pypdf`+`pdfplumber`+`pdf2image`(needs Poppler): three dependencies, no true redaction. `pypdfium2`: permissive license, but no redaction. |
@@ -147,6 +149,8 @@ CLAUDE.md §12 requires explaining each dependency. Nothing is installed until y
 | Ruff + mypy | Lint/format + type-check the trust-boundary types. | — |
 | Vite + React + TypeScript + React Router | CLAUDE.md §8. | No state-management lib, no UI kit — plain CSS first. |
 | Vitest + React Testing Library | Frontend unit tests. Playwright e2e **deferred**; manual dashboard testing per §11. | — |
+
+**DB access style (decided before M0 code, v0.4):** **synchronous** SQLAlchemy 2 sessions with `psycopg` 3, used from plain `def` routes (FastAPI runs them in its thread pool) and from the supervisor thread. One session per request/unit of work via dependency injection; no async engine, no mixing of styles. *Why:* the workload is CPU/process-bound (worker, OCR), concurrency is 1, and sync code is simpler to read and test. *Trade-off:* each request holds a thread-pool slot while waiting on Postgres — irrelevant at this scale.
 
 Not adding: Celery, Redis, LangChain/LlamaIndex (hides exactly the mechanics we want to learn), any ORM admin UI,
 OpenTelemetry (trace shape is compatible; no dependency yet — 08).

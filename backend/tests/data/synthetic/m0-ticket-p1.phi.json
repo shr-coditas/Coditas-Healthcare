@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Sandra Miller"
+  },
+  {
+    "category": "PERSON",
+    "value": "MILLER, Sandra"
+  },
+  {
+    "category": "PERSON",
+    "value": "Miller"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "April 28, 1954"
+  },
+  {
+    "category": "MRN",
+    "value": "41288435"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A531265"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "68940 Krystal Radial"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "Lake Kimberlyview, MS 82585"
+  },
+  {
+    "category": "PHONE",
+    "value": "(956) 339-1488"
+  },
+  {
+    "category": "DATE",
+    "value": "November 09, 2025"
+  },
+  {
+    "category": "DATE",
+    "value": "November 10, 2025"
+  }
+]

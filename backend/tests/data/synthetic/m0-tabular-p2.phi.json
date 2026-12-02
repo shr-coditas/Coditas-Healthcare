@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Bradley Thompson"
+  },
+  {
+    "category": "PERSON",
+    "value": "THOMPSON, Bradley"
+  },
+  {
+    "category": "PERSON",
+    "value": "Thompson"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "1972-10-21"
+  },
+  {
+    "category": "MRN",
+    "value": "51517402"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A189748"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "85218 Odonnell Spurs Apt. 642"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "Annahaven, DC 84552"
+  },
+  {
+    "category": "PHONE",
+    "value": "(380) 518-5440"
+  },
+  {
+    "category": "DATE",
+    "value": "2025-03-06"
+  },
+  {
+    "category": "DATE",
+    "value": "2025-03-07"
+  }
+]

@@ -27,6 +27,8 @@ Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are
 
 ## Change log
 
+**v0.4, M0 start** — 01 §5: DB access style decided (**synchronous** SQLAlchemy 2 + psycopg 3, plain `def` routes, one session per request); dependencies `pydantic-settings` and `httpx` (dev/test) added with justification. No other spec change.
+
 **v0.4, round 4** (decisions applied; full mapping D1–D9 in [09](09-change-traceability.md))
 - **LLM provider (D1):** Groq `openai/gpt-oss-20b`, free, one module, no abstraction; paper evaluation in `docs/experiments/llm-model-selection.md`, conditional on a live spike. Structured output (M4) and tools (M5) are used separately; LLM-facing all-required schema (05 §2.4). ADR-07, M4-AC16.
 - **PHI redaction in the worker (D2):** parse, OCR, header dates, Presidio and residual scan run in the supervised child worker; supervisor verifies the result (ADR-25) and everything fails closed with zero LLM requests. ADR-19 rewritten (trade-offs, alternatives A/B/C), ADR-25 new, R-37/R-38. M3-AC5/6 rewritten, M3-AC16–19.

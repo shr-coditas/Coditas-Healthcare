@@ -177,4 +177,4 @@ transaction rolled back at the end. A test asserts `alembic upgrade head` → `d
 
 ## 7. Local database service (v0.4)
 
-`docker compose up -d postgres` starts PostgreSQL 16 on `127.0.0.1:5432`; two databases are created on first start: the dev database and `healthcare_test` (§6). Credentials come from `.env` (never committed). `docker compose down -v` resets everything. Migrations are applied with Alembic by the app/test setup, not by container init scripts, so the schema has a single source of truth (ADR-26).
+`docker compose up -d postgres` starts PostgreSQL 16 on `127.0.0.1:5434` (host port from `POSTGRES_PORT`; 5432/5433 are used by other local projects on this machine); two databases are created on first start: the dev database and `healthcare_test` (§6). Credentials come from `.env` (never committed). `docker compose down -v` resets everything. Migrations are applied with Alembic by the app/test setup, not by container init scripts, so the schema has a single source of truth (ADR-26).

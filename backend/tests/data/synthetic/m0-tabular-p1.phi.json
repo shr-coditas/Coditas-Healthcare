@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Lance Cross"
+  },
+  {
+    "category": "PERSON",
+    "value": "CROSS, Lance"
+  },
+  {
+    "category": "PERSON",
+    "value": "Cross"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "1953-12-21"
+  },
+  {
+    "category": "MRN",
+    "value": "77958453"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A348154"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "304 Grant Walk"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "Deniseberg, CA 74161"
+  },
+  {
+    "category": "PHONE",
+    "value": "(212) 948-3173"
+  },
+  {
+    "category": "DATE",
+    "value": "2025-03-27"
+  },
+  {
+    "category": "DATE",
+    "value": "2025-03-28"
+  }
+]

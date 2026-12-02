@@ -1,0 +1,266 @@
+{
+  "extraction_notes": [],
+  "report": {
+    "collection_date": {
+      "ambiguity_reason": null,
+      "format_basis": "iso",
+      "provenance": {
+        "origin": "deterministic_header",
+        "page": 1,
+        "snippet": "Collected: [DATE]"
+      },
+      "raw": "2025-03-06",
+      "status": "present",
+      "value": "2025-03-06"
+    },
+    "lab_name": {
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Gilmore Diagnostics (Synthetic)"
+      },
+      "status": "present",
+      "value": "Gilmore Diagnostics (Synthetic)"
+    },
+    "report_date": {
+      "ambiguity_reason": null,
+      "format_basis": "iso",
+      "provenance": {
+        "origin": "deterministic_header",
+        "page": 1,
+        "snippet": "Reported: [DATE]"
+      },
+      "raw": "2025-03-07",
+      "status": "present",
+      "value": "2025-03-07"
+    },
+    "specimen_type": {
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Specimen: Serum"
+      },
+      "status": "present",
+      "value": "Serum"
+    }
+  },
+  "results": [
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Hemoglobin 14.5 g/dL 12.0 - 15.5"
+      },
+      "reference_range": {
+        "high": 15.5,
+        "low": 12.0,
+        "raw": "12.0 - 15.5",
+        "status": "present"
+      },
+      "row_id": 1,
+      "test_name": "Hemoglobin",
+      "unit": {
+        "status": "present",
+        "value": "g/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 14.5,
+        "raw": "14.5",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "WBC Count 6.8 10^3/uL 4.0 - 11.0"
+      },
+      "reference_range": {
+        "high": 11.0,
+        "low": 4.0,
+        "raw": "4.0 - 11.0",
+        "status": "present"
+      },
+      "row_id": 2,
+      "test_name": "WBC Count",
+      "unit": {
+        "status": "present",
+        "value": "10^3/uL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 6.8,
+        "raw": "6.8",
+        "status": "present"
+      }
+    },
+    {
+      "flag": "H",
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Platelet Count 426 10^3/uL 150 - 400 H"
+      },
+      "reference_range": {
+        "high": 400,
+        "low": 150,
+        "raw": "150 - 400",
+        "status": "present"
+      },
+      "row_id": 3,
+      "test_name": "Platelet Count",
+      "unit": {
+        "status": "present",
+        "value": "10^3/uL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 426.0,
+        "raw": "426",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Glucose 96 mg/dL 70 - 99"
+      },
+      "reference_range": {
+        "high": 99,
+        "low": 70,
+        "raw": "70 - 99",
+        "status": "present"
+      },
+      "row_id": 4,
+      "test_name": "Glucose",
+      "unit": {
+        "status": "present",
+        "value": "mg/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 96.0,
+        "raw": "96",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Creatinine 0.89 mg/dL 0.60 - 1.20"
+      },
+      "reference_range": {
+        "high": 1.2,
+        "low": 0.6,
+        "raw": "0.60 - 1.20",
+        "status": "present"
+      },
+      "row_id": 5,
+      "test_name": "Creatinine",
+      "unit": {
+        "status": "present",
+        "value": "mg/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 0.89,
+        "raw": "0.89",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Sodium 137 mmol/L 135 - 145"
+      },
+      "reference_range": {
+        "high": 145,
+        "low": 135,
+        "raw": "135 - 145",
+        "status": "present"
+      },
+      "row_id": 6,
+      "test_name": "Sodium",
+      "unit": {
+        "status": "present",
+        "value": "mmol/L"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 137.0,
+        "raw": "137",
+        "status": "present"
+      }
+    },
+    {
+      "flag": "H",
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Potassium 5.3 mmol/L 3.5 - 5.1 H"
+      },
+      "reference_range": {
+        "high": 5.1,
+        "low": 3.5,
+        "raw": "3.5 - 5.1",
+        "status": "present"
+      },
+      "row_id": 7,
+      "test_name": "Potassium",
+      "unit": {
+        "status": "present",
+        "value": "mmol/L"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 5.3,
+        "raw": "5.3",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Urine Glucose Negative Negative"
+      },
+      "reference_range": {
+        "high": null,
+        "low": null,
+        "raw": "Negative",
+        "status": "present"
+      },
+      "row_id": 8,
+      "test_name": "Urine Glucose",
+      "unit": {
+        "status": "missing",
+        "value": null
+      },
+      "value": {
+        "comparator": null,
+        "kind": "qualitative",
+        "numeric": null,
+        "raw": "Negative",
+        "status": "present"
+      }
+    }
+  ],
+  "schema_version": "1.1"
+}

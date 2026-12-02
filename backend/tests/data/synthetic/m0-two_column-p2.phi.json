@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Tim Silva"
+  },
+  {
+    "category": "PERSON",
+    "value": "SILVA, Tim"
+  },
+  {
+    "category": "PERSON",
+    "value": "Silva"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "19 Dec 1975"
+  },
+  {
+    "category": "MRN",
+    "value": "61919881"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A865091"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "812 Allen Turnpike Suite 947"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "Paulhaven, MT 69654"
+  },
+  {
+    "category": "PHONE",
+    "value": "(561) 798-5820"
+  },
+  {
+    "category": "DATE",
+    "value": "31 Jan 2025"
+  },
+  {
+    "category": "DATE",
+    "value": "01 Feb 2025"
+  }
+]

@@ -1,0 +1,18 @@
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  font-family: system-ui, sans-serif;
+}
+.note {
+  color: #666;
+  font-size: 0.9rem;
+}
+.good {
+  color: #1a7f37;
+  font-weight: 600;
+}
+.bad {
+  color: #c62828;
+  font-weight: 600;
+}

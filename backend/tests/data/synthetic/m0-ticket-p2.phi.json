@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Kevin Ward"
+  },
+  {
+    "category": "PERSON",
+    "value": "WARD, Kevin"
+  },
+  {
+    "category": "PERSON",
+    "value": "Ward"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "June 07, 1960"
+  },
+  {
+    "category": "MRN",
+    "value": "67027786"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A896234"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "956 Gregory Pine Apt. 540"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "South Nathan, CA 88792"
+  },
+  {
+    "category": "PHONE",
+    "value": "(385) 527-6455"
+  },
+  {
+    "category": "DATE",
+    "value": "June 03, 2025"
+  },
+  {
+    "category": "DATE",
+    "value": "June 04, 2025"
+  }
+]

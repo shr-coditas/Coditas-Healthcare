@@ -1,0 +1,266 @@
+{
+  "extraction_notes": [],
+  "report": {
+    "collection_date": {
+      "ambiguity_reason": null,
+      "format_basis": "month_name",
+      "provenance": {
+        "origin": "deterministic_header",
+        "page": 1,
+        "snippet": "Collected: [DATE]"
+      },
+      "raw": "November 09, 2025",
+      "status": "present",
+      "value": "2025-11-09"
+    },
+    "lab_name": {
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Bishop Diagnostics (Synthetic)"
+      },
+      "status": "present",
+      "value": "Bishop Diagnostics (Synthetic)"
+    },
+    "report_date": {
+      "ambiguity_reason": null,
+      "format_basis": "month_name",
+      "provenance": {
+        "origin": "deterministic_header",
+        "page": 1,
+        "snippet": "Reported: [DATE]"
+      },
+      "raw": "November 10, 2025",
+      "status": "present",
+      "value": "2025-11-10"
+    },
+    "specimen_type": {
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Specimen: Serum"
+      },
+      "status": "present",
+      "value": "Serum"
+    }
+  },
+  "results": [
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Hemoglobin 14.3 g/dL (12.0 - 15.5)"
+      },
+      "reference_range": {
+        "high": 15.5,
+        "low": 12.0,
+        "raw": "12.0 - 15.5",
+        "status": "present"
+      },
+      "row_id": 1,
+      "test_name": "Hemoglobin",
+      "unit": {
+        "status": "present",
+        "value": "g/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 14.3,
+        "raw": "14.3",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "WBC Count 6.0 10^3/uL (4.0 - 11.0)"
+      },
+      "reference_range": {
+        "high": 11.0,
+        "low": 4.0,
+        "raw": "4.0 - 11.0",
+        "status": "present"
+      },
+      "row_id": 2,
+      "test_name": "WBC Count",
+      "unit": {
+        "status": "present",
+        "value": "10^3/uL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 6.0,
+        "raw": "6.0",
+        "status": "present"
+      }
+    },
+    {
+      "flag": "H",
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Platelet Count 434 10^3/uL (150 - 400) H"
+      },
+      "reference_range": {
+        "high": 400,
+        "low": 150,
+        "raw": "150 - 400",
+        "status": "present"
+      },
+      "row_id": 3,
+      "test_name": "Platelet Count",
+      "unit": {
+        "status": "present",
+        "value": "10^3/uL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 434.0,
+        "raw": "434",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Glucose 98 mg/dL (70 - 99)"
+      },
+      "reference_range": {
+        "high": 99,
+        "low": 70,
+        "raw": "70 - 99",
+        "status": "present"
+      },
+      "row_id": 4,
+      "test_name": "Glucose",
+      "unit": {
+        "status": "present",
+        "value": "mg/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 98.0,
+        "raw": "98",
+        "status": "present"
+      }
+    },
+    {
+      "flag": "H",
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Creatinine 1.24 mg/dL (0.60 - 1.20) H"
+      },
+      "reference_range": {
+        "high": 1.2,
+        "low": 0.6,
+        "raw": "0.60 - 1.20",
+        "status": "present"
+      },
+      "row_id": 5,
+      "test_name": "Creatinine",
+      "unit": {
+        "status": "present",
+        "value": "mg/dL"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 1.24,
+        "raw": "1.24",
+        "status": "present"
+      }
+    },
+    {
+      "flag": "H",
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Sodium 147 mmol/L (135 - 145) H"
+      },
+      "reference_range": {
+        "high": 145,
+        "low": 135,
+        "raw": "135 - 145",
+        "status": "present"
+      },
+      "row_id": 6,
+      "test_name": "Sodium",
+      "unit": {
+        "status": "present",
+        "value": "mmol/L"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 147.0,
+        "raw": "147",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Potassium 4.6 mmol/L (3.5 - 5.1)"
+      },
+      "reference_range": {
+        "high": 5.1,
+        "low": 3.5,
+        "raw": "3.5 - 5.1",
+        "status": "present"
+      },
+      "row_id": 7,
+      "test_name": "Potassium",
+      "unit": {
+        "status": "present",
+        "value": "mmol/L"
+      },
+      "value": {
+        "comparator": null,
+        "kind": "numeric",
+        "numeric": 4.6,
+        "raw": "4.6",
+        "status": "present"
+      }
+    },
+    {
+      "flag": null,
+      "provenance": {
+        "origin": "llm_quoted",
+        "page": 1,
+        "snippet": "Urine Glucose Negative (Negative)"
+      },
+      "reference_range": {
+        "high": null,
+        "low": null,
+        "raw": "Negative",
+        "status": "present"
+      },
+      "row_id": 8,
+      "test_name": "Urine Glucose",
+      "unit": {
+        "status": "missing",
+        "value": null
+      },
+      "value": {
+        "comparator": null,
+        "kind": "qualitative",
+        "numeric": null,
+        "raw": "Negative",
+        "status": "present"
+      }
+    }
+  ],
+  "schema_version": "1.1"
+}

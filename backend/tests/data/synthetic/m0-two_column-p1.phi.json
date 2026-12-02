@@ -1,0 +1,46 @@
+[
+  {
+    "category": "PERSON",
+    "value": "Larry Howard"
+  },
+  {
+    "category": "PERSON",
+    "value": "HOWARD, Larry"
+  },
+  {
+    "category": "PERSON",
+    "value": "Howard"
+  },
+  {
+    "category": "DATE_OF_BIRTH",
+    "value": "06 May 1981"
+  },
+  {
+    "category": "MRN",
+    "value": "99454615"
+  },
+  {
+    "category": "ACCESSION",
+    "value": "A449996"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "06340 Chen Ville Apt. 715"
+  },
+  {
+    "category": "ADDRESS",
+    "value": "Sharonville, WV 40928"
+  },
+  {
+    "category": "PHONE",
+    "value": "(520) 265-6881"
+  },
+  {
+    "category": "DATE",
+    "value": "28 Feb 2025"
+  },
+  {
+    "category": "DATE",
+    "value": "01 Mar 2025"
+  }
+]

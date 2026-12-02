@@ -1,0 +1,9 @@
+{
+  "generator_version": "0.1.0",
+  "id": "m0-ticket-p1",
+  "layout": "ticket",
+  "pages": 1,
+  "seed": 20261402,
+  "synthetic": true,
+  "variant": "clean_text_pdf"
+}

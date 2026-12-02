@@ -1,0 +1,9 @@
+{
+  "generator_version": "0.1.0",
+  "id": "m0-tabular-p1",
+  "layout": "tabular",
+  "pages": 1,
+  "seed": 20261202,
+  "synthetic": true,
+  "variant": "clean_text_pdf"
+}
