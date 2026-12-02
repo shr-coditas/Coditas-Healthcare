@@ -56,7 +56,7 @@ Do not expand the scope without first discussing the requirement and its impact.
 - Never invent missing medical information.
 - Represent unavailable or uncertain values explicitly.
 - Maintain separation between document ingestion, OCR, redaction, extraction and validation.
-- Make model providers replaceable without rewriting the application.
+- Keep all LLM-specific code in one module (`agent/llm_client.py`) so the provider can be refactored later; do not build multi-provider support in the MVP.
 - Avoid premature abstractions and unnecessary infrastructure.
 
 ## 4. Healthcare Safety and Guardrails
@@ -146,7 +146,7 @@ Instead:
 - Track token consumption and processing cost.
 - Benchmark alternative models using the same evaluation dataset.
 
-Implement a model-provider abstraction so different models can be evaluated without changing business logic.
+The MVP uses one direct Groq integration in `agent/llm_client.py`, with no base class, registry or provider switch. Only the model name is configuration, so different models on that provider can be evaluated without changing business logic. Extract a provider interface only if a second provider is ever required.
 
 ## 7. Database Design
 
