@@ -1,0 +1,7 @@
+# Documents and images are binary: never convert line endings (synthetic PDFs must stay byte-identical, M0-AC5).
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.tif  binary
+*.tiff binary
