@@ -248,6 +248,7 @@ Rules:
 - Warnings never change values and are never silently dropped; each is shown with its field and rule id.
 - Critical failures are never auto-"fixed" by the harness; the reviewer's correction is a recorded `field_correction`.
 - A reviewer marking a field `missing`/`uncertain` clears reject-type criticals on that field (an honest "can't read this" is valid) and is recorded in the audit trail.
+- **Confirmed by you (round-4 follow-up):** this stop/reject split and the rule that only V-N3 and date ambiguity mark fields uncertain.
 - The classification above is data in `config/` (rule id → severity/effect); changing it is a spec change.
 
 ## 4. Open design points for review
