@@ -1,6 +1,6 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.4 — awaiting review. No implementation has started.**
+**Status of this folder: DRAFT v0.5 — awaiting review. M0 (foundations) is implemented; M1 onward has not started.**
 
 These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
 fixed first (with your approval), then the code.
@@ -27,6 +27,13 @@ Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are
 
 ## Change log
 
+**v0.5, before M1 — schema and trace simplification (D10 in [09](09-change-traceability.md))**
+- **Database (03):** 9 tables / ~75 columns → **7 tables / 55 columns**. `document_pages` + `redaction_records` → one `redactions` row per run (pages as jsonb, `line_ocr` per-line OCR mean, no `min_conf`); **no redaction offsets or lengths stored** (ADR-27); `field_corrections` folded into `reviews.corrections` (several reviews per result, latest wins, no free-text note, final result computed); run rollup counters removed; `documents` and `processing_runs` trimmed. ADR-12 revised.
+- **Trace (08):** trace schema 2 — one `stage` event per stage with seq reserved at start; `agent_events` 28 → 14 columns; typed `detail` (`tool_name`, `failed_rules`, `engine`); `warned` outcome; provider/model/prices from `config_snapshot`; totals and cost computed. ADR-18 revised; OBS-AC12 new.
+- **Validation (05):** readable rule codes (V-* ids kept as references); one finding shape `{rule, severity, row, test, field}` with `row`/`test` null for report-level findings; schema-invalid drafts stored as `invalid_output`.
+- **Milestones (06):** M1-AC7 shows rejections on the upload form only; M4-AC18 new; M2–M7 criteria aligned. **01** ADR-25 check codes and in-memory spans; **02** R-12; **04**, **07** references.
+- **Versions:** 01–09 now `v0.5`; 00 unchanged (v0.4).
+
 **v0.4, M0 start** — 01 §5: DB access style decided (**synchronous** SQLAlchemy 2 + psycopg 3, plain `def` routes, one session per request); dependencies `pydantic-settings` and `httpx` (dev/test) added with justification. No other spec change.
 
 **v0.4, round 4** (decisions applied; full mapping D1–D9 in [09](09-change-traceability.md))
@@ -34,7 +41,7 @@ Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are
 - **PHI redaction in the worker (D2):** parse, OCR, header dates, Presidio and residual scan run in the supervised child worker; supervisor verifies the result (ADR-25) and everything fails closed with zero LLM requests. ADR-19 rewritten (trade-offs, alternatives A/B/C), ADR-25 new, R-37/R-38. M3-AC5/6 rewritten, M3-AC16–19.
 - **Limits (D3):** 60 s / 20 s / 1 GB kept as *initial configurable* limits, validated by M2-AC10 / M3-AC10.
 - **Q22 (D4)** kept. **Q2 (D5)** Docker Compose + PostgreSQL 16 (ADR-26, M0-AC7). **Q3 (D6)** Tesseract only (ADR-22, M2-AC11). **Q18 (D7)** `en_core_web_sm` first, benchmark vs `lg` (M3-AC10).
-- **OCR quality (D8):** per-line OCR confidence kept as an engine measurement (ADR-23, `line_ocr_confidence`, V-O1, M6-AC7).
+- **OCR quality (D8):** per-line OCR confidence kept as an engine measurement (ADR-23, `line_ocr_confidence` — renamed `line_ocr` in v0.5, V-O1, M6-AC7).
 - **Severity (D9):** critical (stop/reject) vs warning; only V-N3 and date ambiguity mark fields uncertain (05 §3.1, ADR-24, M4-AC17).
 - **Environment findings (2026-12-03):** Docker daemon not running; Tesseract not installed.
 - **Versions:** all files now `Spec version: v0.4`; all remain **Draft**.

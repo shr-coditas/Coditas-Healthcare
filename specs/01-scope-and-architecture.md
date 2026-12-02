@@ -1,6 +1,6 @@
 # 01 — MVP Scope and Architecture
 
-Status: Draft · Spec version: v0.4.
+Status: Draft · Spec version: v0.5 (v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
 
 ## 1. MVP scope (proposed)
 
@@ -90,7 +90,7 @@ Consequences (explicit, so they can be challenged — trade-offs are in ADR-19):
 | 2 | Store original | A | yes | file in `storage/originals/<uuid>`, `documents` row | upload fails atomically |
 | 3 | Text extraction (**in the worker**) | A | yes | in-memory `ExtractedDocument` (pages, lines, word boxes, method, per-line OCR quality) — **never leaves the worker** | `failed(extraction_error)`, `failed(extraction_timeout)`, `failed(worker_*)`, or low-OCR-quality warning |
 | 3b | Header dates (**before** redaction, in the worker) | A | yes | `HeaderDate{field, value, raw, status, ambiguity_reason, source}` returned together on *unredacted* text; the original line never leaves the worker; ambiguous dates are never silently interpreted (05 §2.1) | missing ⇒ explicit `missing`; ambiguous ⇒ `uncertain` |
-| 4 | PHI detect + redact (**in the worker**) | A | yes (local ML NER + rules; no network) | redacted pages + redaction records (no values stored) — **Microsoft Presidio** (ADR-04); also turns each `HeaderDate.source` into redacted-only evidence (page, redacted line, span) | detector error ⇒ `blocked(redaction_failed)` — **never** continue unredacted |
+| 4 | PHI detect + redact (**in the worker**) | A | yes (local ML NER + rules; no network) | redacted pages + in-memory redaction records (category, placeholder, span in the redacted text — checked by the supervisor, **not persisted**, ADR-27) — **Microsoft Presidio** (ADR-04); also turns each `HeaderDate.source` into redacted-only evidence (page, redacted line, span) | detector error ⇒ `blocked(redaction_failed)` — **never** continue unredacted |
 | 5 | Residual-PHI scan (**in the worker**) | A | yes | scan result in the worker's verification block | re-run Presidio on redacted text; any hit ⇒ `blocked(phi_gate_blocked)` |
 | 5b | **Verification (supervisor)** | A | yes | `RedactedDocument` constructed **only** here, after all ADR-25 checks pass | any failure ⇒ `blocked(redaction_verification_failed)` / `blocked(worker_protocol_error)`; **zero LLM requests** |
 | 6 | LLM extraction (bounded agent) | **B** | no (LLM) | candidate JSON + trace | bounded retries, then best-attempt flagged / `failed` |
@@ -223,7 +223,7 @@ then.
 ### ADR-05 (revised v0.4) Never persist unredacted text — and never let it leave the worker
 *What:* raw extracted text lives only in the **processing worker's memory** during parsing, OCR, header-date extraction and
 redaction, and is discarded when the worker exits. It does not cross the pipe, reach the supervisor/API process, the DB,
-logs, traces or the LLM client. The DB stores redacted text + redaction records **without the original values**. *Why:*
+logs, traces or the LLM client. The DB stores the redacted text (placeholders mark what was removed) **without the original values, offsets or lengths** (03 `redactions`, ADR-27). *Why:*
 fewest copies of PHI, in the smallest, most disposable process; the original file is the single source, re-derivable by
 reprocessing. *Alternative:* cache raw text to skip OCR on reprocess (saves seconds, adds a PHI copy). *Trade-off:*
 reprocessing re-runs OCR; M2 (before redaction exists) therefore returns only page metadata (counts, method,
@@ -382,21 +382,25 @@ schema, so raw text cannot be returned by accident through the contract.
 
 *Message contents:* pages (`page_no`, `redacted_text`, `text_source` = `pdf_text|ocr`, `ocr_mean_confidence`, per-line OCR
 confidence for `ocr` pages (ADR-23), `sha256` of the redacted text); `manifest_sha256` over the page hashes; redaction records
-**without values** (page, category, placeholder, character span in the redacted text, count); header dates (`value`, `raw`
+**without values** (page, category, placeholder, character span in the redacted text, count) — used **only in memory**
+for check 7 and then discarded; they are never persisted (v0.5, ADR-27); header dates (`value`, `raw`
 printed form per 05 §2.3, `status`, `format_basis`, `ambiguity_reason`) with **redacted evidence only** (page, redacted line, span);
 and a verification block `{redactor_version, presidio_version, spacy_model, config_sha256, residual_scan{passed, hits,
 scanner_version}, page_count}`.
 
-*Supervisor checks (all must pass; any failure ⇒ `blocked`, zero LLM requests):*
-1. Schema valid, `protocol_version` known, total size within a cap.
-2. `status == ok`, `residual_scan.passed == true` and `hits == 0`.
-3. `page_count` equals the page count recorded at intake; pages are contiguous and none missing.
-4. Each page's `sha256` matches its text and the manifest hash matches the pages (integrity of what is persisted and sent).
+*Supervisor checks (all must pass; any failure ⇒ `blocked`, zero LLM requests).* The readable code in brackets is the
+`verification` stage event's `error_code` (08, v0.5); the run's `error_code` is `worker_protocol_error` for check 1 and
+`redaction_verification_failed` for checks 2–8.
+1. Schema valid, `protocol_version` known, total size within a cap. [`message_schema_invalid`]
+2. `status == ok`, `residual_scan.passed == true` and `hits == 0`. [`residual_scan_not_clean`]
+3. `page_count` equals the page count recorded at intake; pages are contiguous and none missing. [`page_count_mismatch`]
+4. Each page's `sha256` matches its text and the manifest hash matches the pages (integrity of what is persisted and sent). [`page_hash_mismatch`]
 5. `redactor_version`, `presidio_version`, `spacy_model` and `config_sha256` equal what the supervisor expects from its own config
-   (the worker cannot silently run with a weaker configuration).
-6. Redacted text is printable text within size caps and contains placeholders only from the allowed set.
-7. Redaction records are consistent with the text (each span points at a placeholder of that category).
-8. Header-date evidence appears **verbatim** in the redacted page text and does **not** contain the date value.
+   (the worker cannot silently run with a weaker configuration). [`config_mismatch`]
+6. Redacted text is printable text within size caps and contains placeholders only from the allowed set. [`invalid_redacted_text`]
+7. Redaction records are consistent with the text (each span points at a placeholder of that category). Done in memory; the
+   records are discarded afterwards (ADR-27). [`redaction_span_mismatch`]
+8. Header-date evidence appears **verbatim** in the redacted page text and does **not** contain the date value. [`date_evidence_invalid`]
 
 *What this does and does not prove (honest limit):* the checks prove the result is **well-formed, intact, produced by the expected
 configuration, and self-reported clean**. They do **not** prove that no PHI remains: a defective or compromised worker could
@@ -425,5 +429,5 @@ limited and is measured, not assumed (07). Refactor to another engine, if ever n
 ### ADR-10 Vertical slices with a thin dashboard from M1
 *What/Why/Trade-off:* see T2. Slight UI rework per milestone, in exchange for manual verification everywhere.
 
-(Database decisions are ADR-11–15 in 03; harness decision ADR-16 (NeMo Guardrails) in 04; ADR-19 (hard timeouts and PHI containment), ADR-25 (redaction verification, fail closed) and ADR-22 (Tesseract only) above; ADR-23/ADR-24 (OCR quality, validation severity) in 05; ADR-26 (Docker Compose Postgres 16) in 03; provenance ADR-17 in 05;
+(Database decisions are ADR-11–15 and ADR-27 (no redaction offsets, v0.5) in 03; harness decision ADR-16 (NeMo Guardrails) in 04; ADR-19 (hard timeouts and PHI containment), ADR-25 (redaction verification, fail closed) and ADR-22 (Tesseract only) above; ADR-23/ADR-24 (OCR quality, validation severity) in 05; ADR-26 (Docker Compose Postgres 16) in 03; provenance ADR-17 in 05;
 trace structure ADR-18 in 08.)

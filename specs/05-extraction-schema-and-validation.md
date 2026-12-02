@@ -1,6 +1,6 @@
 # 05 — Extraction Schema and Deterministic Validation
 
-Status: Draft · Spec version: v0.4 · `schema_version`: 1.1. Implemented as Pydantic models in M4; JSON Schema is generated from them.
+Status: Draft · Spec version: v0.5 · `schema_version`: 1.1. Implemented as Pydantic models in M4; JSON Schema is generated from them.
 
 ## 1. Design rules
 
@@ -62,9 +62,9 @@ validation.
 
 ```jsonc
 {
-  "page": 1,                                   // 1-based page of document_pages
+  "page": 1,                                   // 1-based page_no in redactions.pages (03)
   "snippet": "Hemoglobin   13.2   g/dL   12.0 - 15.5",   // verbatim REDACTED text, ≤ 2 lines
-  "snippet_span": { "start": 412, "end": 456 },          // offsets into document_pages.redacted_text for that page
+  "snippet_span": { "start": 412, "end": 456 },          // offsets into redactions.pages[page].text for that page
   "field_spans": {                                        // offsets inside `snippet`, per extracted field
     "test_name": [0, 10], "value": [13, 17], "unit": [20, 24],
     "reference_range": [27, 38], "flag": null
@@ -73,6 +73,9 @@ validation.
   "ocr": { "min_line_quality": 71.0, "mean_line_quality": 88.4 }   // OCR engine measurement (ADR-23); null for pdf_text pages and for missing fields
 }
 ```
+
+`ocr` is computed from `line_ocr[].mean_conf` (03) of the lines the snippet covers: `min_line_quality` = the **lowest
+line mean** among those lines (not the worst single word); `mean_line_quality` = the average of those line means.
 
 Who produces what (this split is the point — the model cannot invent locations):
 
@@ -83,7 +86,7 @@ Who produces what (this split is the point — the model cannot invent locations
 | `ocr` quality object | **the harness**, from the worker's per-line OCR measurements of the snippet's lines (ADR-23) — never the LLM |
 | `origin = deterministic_header` provenance | the header extractor (see below) |
 
-- The snippet is **redacted text only**. It is always checked against the stored `document_pages.redacted_text`, which is
+- The snippet is **redacted text only**. It is always checked against the stored `redactions.pages[].text`, which is
   immutable per run, so spans stay valid for the life of the run and the reviewer UI can highlight them at any time.
 - A field with `status: missing` has `provenance: null` and an empty span; that *is* its traceability ("looked, not
   printed"). The UI shows it as "not found on any page".
@@ -104,7 +107,8 @@ Who produces what (this split is the point — the model cannot invent locations
   V-G2 does not apply (value deliberately absent from the redacted snippet); the UI labels them "value from header
   (redacted in text)".
 - Human corrections (M7) never overwrite provenance: a corrected field keeps the machine provenance and gains
-  `corrected: true`; if the reviewer cites a different location the new provenance is validated by the same rules.
+  `corrected: true`. A correction (03 `reviews.corrections`) carries a replacement value, not new provenance; the
+  reviewer cannot cite a different location in the MVP (v0.5).
 
 ### 2.2 How each kind of document value is represented
 
@@ -190,48 +194,68 @@ LLM-facing Pydantic model** whose JSON Schema is generated from it:
 
 ## 3. Deterministic validation rules
 
-Severity (ADR-24): **C** = critical, **W** = warning. A critical rule has one of two effects, shown in the *Effect* column of §3.1: **stop** (processing ends; no result is produced) or **reject** (a result is stored with `validation_status=failed`; it cannot be approved until the criticals are cleared). A **W** rule only flags the result for review. **Only the rules listed in §3.1 as "marks uncertain" ever change a field's `status` to `uncertain`** — no other rule does, and the model never does.
+Severity (ADR-24): **C** = critical, **W** = warning. A critical rule has one of two effects, shown in the *Effect* column of §3.1: **stop** (processing ends; no approvable result is produced — V-S1 keeps its last draft as `invalid_output` for inspection) or **reject** (a result is stored with `validation_status=failed`; it cannot be approved until the criticals are cleared). A **W** rule only flags the result for review. **Only the rules listed in §3.1 as "marks uncertain" ever change a field's `status` to `uncertain`** — no other rule does, and the model never does.
 Each rule is a pure function `(result, redacted_doc, extracted_meta) -> list[Finding]`, unit-tested with positive and
 negative cases, and exposed to the agent through `check_extraction` (04).
 
-| Rule | Sev | Check |
-|------|-----|-------|
-| V-S1 | C | Valid against schema; enums respected; no extra fields; no free-text beyond allowed fields. |
-| V-G1 | C | `provenance.snippet` appears in the redacted text of `provenance.page` (whitespace/case-normalised); harness resolves `snippet_span`. |
-| V-G2 | C | `value.raw` (when `value.status` ≠ missing) appears inside the snippet **character for character** (not applied to `origin=deterministic_header`). |
-| V-G3 | C | `test_name` appears inside the snippet (same logical line). |
-| V-G4 | W | `unit` (if present) appears inside the snippet. |
-| V-G5 | C | Every field with `status: present` (and every row) has provenance with a resolved span; `field_spans` exist for each present sub-field. Missing provenance ⇒ error, never silently allowed. |
-| V-G6 | W | Snippet occurs more than once on the page (span is ambiguous; first occurrence used, reviewer is told). |
-| V-G7 | W | A redaction placeholder (`[NAME]`, `[DATE]` …) falls inside a field span — over-redaction may have altered the value (R-09). |
-| V-N1 | C | `value.numeric` equals the number parsed from `value.raw` under the en-US rule (§2.2). `kind=numeric` ⇒ numeric non-null; `qualitative`/`unparsed`/missing ⇒ numeric and comparator null. |
-| V-N2 | C | `value.comparator` matches the operator printed in `value.raw` (and is null when none is printed). |
-| V-N3 | W | `value.raw` contains a comma not valid as an en-US thousands separator (e.g. `13,5`): must be `kind=unparsed`, `status=uncertain`; flagged for the reviewer. |
-| V-N4 | C | `numeric` is null whenever `value.status` is missing/uncertain or `kind` ≠ numeric (a missing value is never `0`); `numeric = 0` only if `raw` parses to zero. Same for `reference_range.low/high`. |
-| V-M1 | W | Row with `value.status = missing` (test listed, value empty). |
-| V-S2 | C | `flag`, `unit` and `value.raw` are separate: `value.raw` must not contain the printed flag token or unit text (e.g. `13.5 H`, `13.5 mg/dL` ⇒ raw `13.5`). |
-| V-R1 | C | If `reference_range.low/high` set: `low ≤ high` and both appear in `reference_range.raw` and in the quote. |
-| V-F1 | W | (only when `value.kind=numeric`) Flag consistent with range: numeric < low ⇒ `L`/`LL`; > high ⇒ `H`/`HH`; inside ⇒ `N`/null. (Mismatch is a **signal** of an OCR/extraction error; we never auto-correct.) |
-| V-U1 | W | Unit not in the known-units list (list is data in `config/`, extendable; no conversion). |
-| V-D1 | W | Duplicate (`test_name`, `value.raw`, `page`) rows. |
-| V-D2 | W | (present dates only) `collection_date` after `report_date`, in the future, or before 1900. |
-| V-D3 | W | A header date is `uncertain` (ambiguous order, two-digit year, partial/invalid/conflicting/unrecognised); message carries the `ambiguity_reason` code, never a guessed date. |
-| V-C1 | C | Zero result rows. |
-| V-C2 | W | Deterministic count of "result-looking" lines (name + number + unit pattern) exceeds extracted rows by more than 10 % ⇒ possible missed rows. |
-| V-O1 | W | The snippet's `ocr.min_line_quality` / `mean_line_quality` (Tesseract word-confidence aggregate for the snippet's lines, ADR-23) is below the configured threshold. Warn only — it never changes the value or marks the field uncertain. This is an OCR engine measurement, not an LLM confidence. |
-| V-P1 | C | Residual-PHI scan over all string fields finds a hit ⇒ quarantine (`blocked`). |
-| V-I1 | W | An input-rail (NeMo Guardrails, ADR-16) flagged the source text as a possible injection attempt (carried from the `guardrail` trace event; no separate regex detector is built). |
+**Rule ids vs codes (v0.5):** `V-*` ids are the stable references used in specs, ADRs and test names. Each rule also
+has a **readable code** (column *Code*), and that code is what the system writes — in `validation_report`, in
+`validation` trace events and in the dashboard. The mapping is data in `config/` next to the severity table.
 
-`validation_status`: any C-reject finding ⇒ `failed`; else any W ⇒ `passed_with_warnings`; else `passed`. A C-stop finding ends the run (`failed`/`blocked` with its code) and no `validation_status` is produced.
+| Rule | Code | Sev | Check |
+|------|------|-----|-------|
+| V-S1 | `schema_invalid` | C | Valid against schema; enums respected; no extra fields; no free-text beyond allowed fields. |
+| V-G1 | `snippet_not_on_page` | C | `provenance.snippet` appears in the redacted text of `provenance.page` (whitespace/case-normalised); harness resolves `snippet_span`. |
+| V-G2 | `value_not_in_snippet` | C | `value.raw` (when `value.status` ≠ missing) appears inside the snippet **character for character** (not applied to `origin=deterministic_header`). |
+| V-G3 | `test_not_in_snippet` | C | `test_name` appears inside the snippet (same logical line). |
+| V-G4 | `unit_not_in_snippet` | W | `unit` (if present) appears inside the snippet. |
+| V-G5 | `missing_provenance` | C | Every field with `status: present` (and every row) has provenance with a resolved span; `field_spans` exist for each present sub-field. Missing provenance ⇒ error, never silently allowed. |
+| V-G6 | `snippet_ambiguous` | W | Snippet occurs more than once on the page (span is ambiguous; first occurrence used, reviewer is told). |
+| V-G7 | `placeholder_in_field` | W | A redaction placeholder (`[NAME]`, `[DATE]` …) falls inside a field span — over-redaction may have altered the value (R-09). |
+| V-N1 | `numeric_mismatch` | C | `value.numeric` equals the number parsed from `value.raw` under the en-US rule (§2.2). `kind=numeric` ⇒ numeric non-null; `qualitative`/`unparsed`/missing ⇒ numeric and comparator null. |
+| V-N2 | `comparator_mismatch` | C | `value.comparator` matches the operator printed in `value.raw` (and is null when none is printed). |
+| V-N3 | `unparsed_comma_value` | W | `value.raw` contains a comma not valid as an en-US thousands separator (e.g. `13,5`): must be `kind=unparsed`, `status=uncertain`; flagged for the reviewer. |
+| V-N4 | `numeric_must_be_null` | C | `numeric` is null whenever `value.status` is missing/uncertain or `kind` ≠ numeric (a missing value is never `0`); `numeric = 0` only if `raw` parses to zero. Same for `reference_range.low/high`. |
+| V-M1 | `value_missing` | W | Row with `value.status = missing` (test listed, value empty). |
+| V-S2 | `flag_or_unit_in_value` | C | `flag`, `unit` and `value.raw` are separate: `value.raw` must not contain the printed flag token or unit text (e.g. `13.5 H`, `13.5 mg/dL` ⇒ raw `13.5`). |
+| V-R1 | `invalid_reference_range` | C | If `reference_range.low/high` set: `low ≤ high` and both appear in `reference_range.raw` and in the quote. |
+| V-F1 | `flag_range_mismatch` | W | (only when `value.kind=numeric`) Flag consistent with range: numeric < low ⇒ `L`/`LL`; > high ⇒ `H`/`HH`; inside ⇒ `N`/null. (Mismatch is a **signal** of an OCR/extraction error; we never auto-correct.) |
+| V-U1 | `unknown_unit` | W | Unit not in the known-units list (list is data in `config/`, extendable; no conversion). |
+| V-D1 | `duplicate_row` | W | Duplicate (`test_name`, `value.raw`, `page`) rows. |
+| V-D2 | `implausible_date` | W | (present dates only) `collection_date` after `report_date`, in the future, or before 1900. |
+| V-D3 | `ambiguous_date` | W | A header date is `uncertain` (ambiguous order, two-digit year, partial/invalid/conflicting/unrecognised); the finding names the date field, the specific `ambiguity_reason` code is on that field in `result_json`; never a guessed date. |
+| V-C1 | `no_result_rows` | C | Zero result rows. |
+| V-C2 | `possible_missed_rows` | W | Deterministic count of "result-looking" lines (name + number + unit pattern) exceeds extracted rows by more than 10 % ⇒ possible missed rows. |
+| V-O1 | `low_ocr_quality` | W | The snippet's `ocr.min_line_quality` / `mean_line_quality` (Tesseract word-confidence aggregate for the snippet's lines, ADR-23) is below the configured threshold. Warn only — it never changes the value or marks the field uncertain. This is an OCR engine measurement, not an LLM confidence. |
+| V-P1 | `phi_in_output` | C | Residual-PHI scan over all string fields finds a hit ⇒ quarantine (`blocked`). |
+| V-I1 | `possible_injection` | W | An input-rail (NeMo Guardrails, ADR-16) flagged the source text as a possible injection attempt (carried from the `guardrail` trace event; no separate regex detector is built). |
 
-After human corrections (M7) the same validators re-run on `final_result_json`. Approval is blocked while any C
+`validation_status`: any C-reject finding ⇒ `failed`; else any W ⇒ `passed_with_warnings`; else `passed`. A C-stop
+finding ends the run (`failed`/`blocked` with its code); the only C-stop that stores a result row is V-S1, whose last
+JSON-parseable draft is stored with `validation_status = invalid_output` (never approvable, 03).
+
+**Finding format (v0.5).** Every finding — in `extraction_results.validation_report`, in the `failed_rules` of a
+`validation` trace event (08), and from `check_extraction` (04) — has the same shape:
+`{rule, severity, row, test, field}` (the trace event omits `severity`). `rule` is the readable code; `severity` is
+`critical` or `warning`; `row` is the result's `row_id` and `test` its `test_name`, both **null for report-level
+findings**; `field` names what failed (`value`, `unit`, `reference_range`, `flag`, `provenance`, or a report-level
+field such as `collection_date`, `report_date`, `results`). No values are written into a finding.
+
+```jsonc
+{"rule": "value_not_in_snippet", "severity": "critical", "row": 4,    "test": "Glucose", "field": "value"}
+{"rule": "ambiguous_date",       "severity": "warning",  "row": null, "test": null,      "field": "collection_date"}
+{"rule": "no_result_rows",       "severity": "critical", "row": null, "test": null,      "field": "results"}
+```
+
+After human corrections (M7) the same validators re-run on `result_json` with the review's corrections applied
+(`apply_corrections`, computed, not stored — 03). Approval is blocked while any C
 remains, unless the reviewer marks the field `missing`/`uncertain` explicitly (an honest "can't read this" is valid).
 
 ### 3.1 Severity model and effects (ADR-24, v0.4)
 
 | Rule | Sev | Effect | Marks field uncertain? |
 |------|-----|--------|------------------------|
-| V-S1 schema | C | **stop** after the bounded repair retries (`failed(invalid_output)`; best draft kept for inspection, no result stored) | no |
+| V-S1 schema | C | **stop** after the bounded repair retries (`failed(invalid_output)`; the last JSON-parseable draft is stored with `validation_status = invalid_output` for inspection and can never be approved; no row if nothing parsed) | no |
 | V-P1 residual PHI in output | C | **stop** (`blocked`, output quarantined) | no |
 | budget / limit breach (04) | C | **stop** (`failed(budget_exceeded)`) | no |
 | V-G1, V-G2, V-G3, V-G5 grounding | C | **reject** | no — the reviewer corrects the row or marks it `missing`/`uncertain` |
@@ -246,7 +270,7 @@ remains, unless the reviewer marks the field `missing`/`uncertain` explicitly (a
 Rules:
 - **No other rule marks a field uncertain** without a spec change (an earlier open point proposed auto-downgrade from V-F1/V-O1; the decision is: **warn only**).
 - Warnings never change values and are never silently dropped; each is shown with its field and rule id.
-- Critical failures are never auto-"fixed" by the harness; the reviewer's correction is a recorded `field_correction`.
+- Critical failures are never auto-"fixed" by the harness; the reviewer's correction is recorded in `reviews.corrections` (03).
 - A reviewer marking a field `missing`/`uncertain` clears reject-type criticals on that field (an honest "can't read this" is valid) and is recorded in the audit trail.
 - **Confirmed by you (round-4 follow-up):** this stop/reject split and the rule that only V-N3 and date ambiguity mark fields uncertain.
 - The classification above is data in `config/` (rule id → severity/effect); changing it is a spec change.
@@ -288,14 +312,16 @@ derivative). *Trade-off:* snippets are redacted, so a redacted placeholder insid
 caught by V-G7; header dates show a placeholder rather than the date.
 
 ### ADR-23 (new v0.4) OCR word confidence is retained as an OCR measurement — not LLM confidence
-*What:* the worker keeps Tesseract's per-word confidences only as per-line aggregates (`mean_conf`, `min_conf`) for OCR pages, stored in
-`document_pages.line_ocr_confidence` (03) and reduced by the harness into the provenance `ocr` object; PDF text-layer pages have none.
+*What:* the worker keeps Tesseract's per-word confidences only as a per-line mean (`mean_conf`) for OCR pages, stored in
+`redactions.pages[].line_ocr` (03, v0.5) and reduced by the harness into the provenance `ocr` object (§2.1: lowest line mean and
+average of line means over the snippet's lines); PDF text-layer pages have none. (v0.5: the per-line `min_conf` — worst word —
+was dropped; nothing used it.)
 The UI labels it **"OCR quality (engine measurement)"**; evaluation (07) measures how it correlates with extraction errors; V-O1 may
 warn. *Why:* it is real, deterministic evidence of how legible the page was, useful to reviewers and for evaluation, and it is
 unrelated to model confidence, which stays removed. *Rules to keep it honest:* it is never produced or supplied by the LLM, never
 asked of it, never used to decide a value or mark a field uncertain, and never named `confidence` outside the `ocr_`-prefixed names
 (M4-AC11 grep allows only those). *Alternatives:* drop it (loses a useful legibility signal); keep per-word values (more stored data,
-no review benefit). *Trade-offs:* OCR confidence is Tesseract-specific and poorly calibrated; the UI shows it as a hint, not a verdict.
+no review benefit); keep per-line worst-word `min_conf` too (v0.4; no rule or metric read it). *Trade-offs:* OCR confidence is Tesseract-specific and poorly calibrated; the UI shows it as a hint, not a verdict.
 
 ### ADR-24 (new v0.4) Validation severity: critical (stop/reject) vs warning; only defined rules mark fields uncertain
 *What:* §3.1. *Why:* marking every field uncertain on any failure would destroy the signal (everything looks doubtful) and hide which

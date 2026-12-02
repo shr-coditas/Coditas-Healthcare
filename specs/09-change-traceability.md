@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.4. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.5. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -164,6 +164,15 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | Acceptance criteria | **M4-AC17** (every rule's severity/effect tested; only V-N3 + date ambiguity set `uncertain`), M7-AC2 |
 | **Chosen** | The split of "critical" into **stop** (V-S1 after retries, V-P1, budget breach) vs **reject** (grounding, value parsing, V-S2, V-R1, V-C1) and which rules are which — **please confirm the classification** |
 
+### D10 (v0.5) — Simplify the database schema and trace before M1
+| Item | Mapping |
+|------|---------|
+| **Asked** | "Why do we need `document_pages` when we already have `documents`? … why `start_char` and `end_char` in the redaction records? … do we really need this much? can it be normalized? … We are not doing a production-level MVP." Then, in discussion: redacted pages as jsonb on one row per run; several reviews per result, latest wins; rejections shown on the upload form only; aggressive `agent_events` trim; `row`/`test` nullable with `field` naming what failed; guardrail `detail = {"engine"}` plus a `warned` outcome; keep `line_ocr`, drop `min_conf`; reserve the stage's seq at start and insert the row at the end; rename rules to readable codes |
+| Specs | **03** (rewritten: 7 tables / 55 columns; ADR-12 revised; ADR-27 new); **08** (rewritten: trace schema 2, one `stage` event with seq reservation, 14 columns, typed `detail`, computed totals, OBS-AC1–AC12); **05** (readable rule codes, finding format `{rule, severity, row, test, field}`, `invalid_output` draft storage, `ocr` object definition, ADR-23 storage, corrections); **06** (M1-AC7, M2 scope/AC9, M3 scope, M4 scope/AC4/AC9/AC10/AC14/AC17, new M4-AC18, M5 scope/AC2/AC8, M5b scope/AC7/AC9, M7 scope/AC1/AC4/AC6); **01** (stage 4, ADR-05, ADR-25 message + check codes); **04** (`check_extraction` output, cost, LLM-backed rails); **02** R-12; **07** canary targets, correction-rate source |
+| ADR | **ADR-12** (revised), **ADR-18** (revised), **ADR-27** (new — no redaction offsets in the DB), ADR-23 (storage location, `min_conf` dropped), ADR-25 (check codes) |
+| Acceptance criteria | **M1-AC7**, **M4-AC4**, **M4-AC9**, **M4-AC18** (new), **M7-AC1**, **M7-AC4**, **OBS-AC1/2/4/5/6/9/11**, **OBS-AC12** (new) |
+| **Chosen** | Table and column names (`redactions`, `pages`, `line_ocr`, `corrections`); the readable code for each V-* rule (V-* ids stay as spec/test references); ADR-25 check codes; `invalid_output` stores the last JSON-parseable draft (no row if nothing parsed); the final reviewed result is computed by `apply_corrections`, not stored; no reviewer free-text note (removes the need for Presidio in the API process; R-12 residual risk stated); corrections carry no new provenance; LLM-backed rails recorded as `llm_call` events beside the `guardrail` decision; provider/model/price version/trace schema version moved into `config_snapshot`; cost computed at report time; recognizer-level redaction breakdown kept only in eval reports; `audit_log` index on target; trace schema version bumped to 2 |
+
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
 **Confirmed in the next round:** severity split in 05 §3.1 (stop: V-S1 after retries, V-P1, budget/limit breach; reject: V-G1/G2/G3/G5, V-N1/N2/N4, V-S2, V-R1, V-C1; warnings stay warnings; only V-N3 and date ambiguity mark fields uncertain); **spaCy model: use `en_core_web_sm`**; CLAUDE.md §3/§6 updated to remove the provider-abstraction requirement (one direct Groq integration, no base class/registry/switch); remote: you will add it later.
@@ -184,6 +193,9 @@ Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8
 11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
 
 ## 6. Version-metadata check
-All spec files carry `Status: Draft · Spec version: v0.4` (05 additionally `schema_version` 1.1; 08 `trace schema version` 1).
+**v0.5 (D10):** 01, 02, 03, 04, 05, 06, 07, 08 and 09 carry `Spec version: v0.5`; 00 stays v0.4 (unchanged). 05 keeps
+`schema_version` 1.1; 08's trace schema version is now **2**. New IDs in v0.5: ADR-27, M4-AC18, OBS-AC12.
+
+*v0.4 state (history):* all spec files carried `Status: Draft · Spec version: v0.4` (05 additionally `schema_version` 1.1; 08 `trace schema version` 1).
 Remaining textual mentions of "v0.2" are history annotations of when something was introduced or revised.
 README header and change log read v0.4; all specs remain **Draft**. `CLAUDE.md` has no version metadata and is unchanged.

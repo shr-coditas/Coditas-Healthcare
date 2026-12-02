@@ -1,6 +1,6 @@
 ﻿# 07 — Testing Strategy, Synthetic Dataset, Evaluation
 
-Status: Draft · Spec version: v0.4.
+Status: Draft · Spec version: v0.5 (v0.5: canary targets and correction source follow the simplified schema).
 
 ## 1. Test layers (pytest) and mapping to CLAUDE.md §11
 
@@ -28,7 +28,7 @@ Default `pytest` run is offline, free and deterministic.
 
 Each synthetic document ships a `.phi.json` listing the identifiers planted in it (names, DOB, address, phone, SSN,
 MRN, accession, email, dates, plus *derived variants*: `LAST, First`, upper-case, no-hyphen phone). After a run, shared
-helpers assert the canaries are **absent** from: redacted text, `document_pages`, `redaction_records`, `agent_events`,
+helpers assert the canaries are **absent** from: redacted text (`redactions.pages`), `extraction_results`, `reviews`, `agent_events`,
 `audit_log`, all API JSON responses, captured log output, NeMo rail inputs/logs (M5b), and every
 `ScriptedTransport`-recorded request. **Worker/supervisor boundary (v0.4):** canaries must also be absent from everything the supervisor receives over the pipe except the redacted pages themselves (a pipe recorder asserts it), and the pipe message schema has no unredacted-text field (M3-AC16). They must be
 **present** only in the original file. One helper (`assert_no_canaries(blob, doc)`) is reused by every milestone's tests,
@@ -75,7 +75,7 @@ so leakage is checked everywhere, not just where we remembered.
 
 No metric, rule or UI element uses model-reported confidence (removed in v0.2). Runtime "quality" is the set of
 deterministic proxies in 08 §5.
-| Human-correction rate (M7+) | corrected fields ÷ reviewed fields, by reason code (real-use signal, from `field_corrections`) |
+| Human-correction rate (M7+) | corrected fields ÷ reviewed fields, by reason code (real-use signal, from the latest review's `corrections`, 03) |
 
 Reports: `eval/reports/<date>-<model>.json` + `.md`, with dataset hash and pipeline/prompt versions so comparisons
 are fair. Thresholds are *derived from the first baseline* and approved by you in M6 (M6-AC5) — I won't invent

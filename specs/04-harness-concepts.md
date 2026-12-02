@@ -1,6 +1,6 @@
 ﻿# 04 — Harness Concepts: Now vs. Later, and the Bounded Agent Design
 
-Status: Draft · Spec version: v0.4.
+Status: Draft · Spec version: v0.5 (v0.5: finding format, token/cost recording and LLM-backed rails follow 03/05/08 v0.5).
 
 ## 1. Plain-English glossary
 
@@ -44,7 +44,7 @@ page and a verbatim redacted snippet (05, ADR-17). The agent reports **no confid
 | Tool | Input → Output | Permission | Purpose |
 |------|----------------|------------|---------|
 | `get_page(page_no)` | int → redacted page text | read | Lets the model pull pages instead of receiving a huge prompt (context management). |
-| `check_extraction(draft)` | candidate JSON → validation report (rule ids + field paths, no values) | read | Lets the model self-correct against the **same deterministic validators** the harness will use. |
+| `check_extraction(draft)` | candidate JSON → findings `[{rule, severity, row, test, field}]` (readable rule codes, no values — 05 §3) | read | Lets the model self-correct against the **same deterministic validators** the harness will use. |
 | `submit_extraction(result)` | JSON → ack | terminal | Ends the loop; harness re-validates independently — the model's claim of validity is never trusted. |
 
 Everything else (OCR, redaction, header dates, DB writes) is **not** a tool: the model cannot call it, skip it, or
@@ -85,8 +85,8 @@ One module, `agent/llm_client.py`, talks to **Groq** with model **`openai/gpt-os
 `docs/experiments/llm-model-selection.md`). The loop calls `client.complete(messages, tools, …)` and gets a plain
 `LLMResult{text, tool_calls, usage, model, latency_ms, stop_reason}`. There is no interface, registry or provider switch; only the
 model name is configuration. Tests drive the real client through a scripted HTTP transport (`ScriptedTransport`: happy, malformed,
-malicious, 429, reasoning-text, timeout replies). The free tier costs nothing, so `cost_usd` is recorded as 0 with the price
-config kept for a later paid model; **tokens are always recorded**. The client accepts only content derived from a `RedactedDocument`
+malicious, 429, reasoning-text, timeout replies). The free tier costs nothing, so cost (computed from tokens × the price
+config, 08 §5) is 0, with the price config kept for a later paid model; **tokens are always recorded** on each `llm_call` event. The client accepts only content derived from a `RedactedDocument`
 that the supervisor verified (ADR-25). Synthetic documents only.
 
 Realities the client must absorb (R-33, R-39), confirmed or retired in the **M4 live spike** before the loop depends on them:
@@ -159,7 +159,7 @@ tool-call policy. Rules for how we use it:
    With NeMo disabled or uninstalled the pipeline still enforces every row of that table; what is lost is the
    configurable rail layer (injection input rail, tool-call policy, output-content rails). Disabling it is a
    dev/test-only setting and the run records `guardrails_engine=none` in its `config_snapshot`.
-5. **NeMo can add a block, never remove one.** Its decisions are `guardrail` trace events (08) with `engine=nemo`.
+5. **NeMo can add a block, never remove one.** Its decisions are `guardrail` trace events (08) with `detail.engine = nemo`.
 
 ### What the rail kinds are (plain English)
 | Rail kind | Question it answers | NeMo configuration (declarative) |
@@ -176,7 +176,7 @@ route through our single LLM client (so cost/trace/privacy rules apply) or those
 
 ### Constraints that still apply
 - Rails see only redacted content; the canary scan covers NeMo's inputs, logs and traces. A log we cannot disable ⇒ stopper.
-- Any LLM-backed rail is an **extra LLM call** (CLAUDE.md §6): it is recorded as a `guardrail` event with tokens, counts
+- Any LLM-backed rail is an **extra LLM call** (CLAUDE.md §6): it is recorded as an `llm_call` event (with tokens) next to its `guardrail` decision event (08), counts
   against the call budget, and runs only on redacted synthetic text. With the selected low-cost model the dollar cost is
   small, but extra calls still consume rate limit and latency, so they are budgeted.
 

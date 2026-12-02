@@ -1,6 +1,6 @@
 ﻿# 06 — Implementation Milestones
 
-Status: Draft · Spec version: v0.4. One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
+Status: Draft · Spec version: v0.5 (v0.5: criteria aligned with the simplified schema and trace, D10 in 09). One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
 
 Every milestone includes: updated specs, tests named after acceptance criteria (`test_m2_ac3_...`), a dashboard
 walk-through, and a PHI/security note. Dataset (07) grows only with what the milestone needs.
@@ -54,7 +54,9 @@ status and rejection reasons; no filename stored (Q6).
 - M1-AC4 Client filename never appears in DB, logs, or storage path; path-traversal filenames (`../../x.pdf`) are inert.
 - M1-AC5 Duplicate SHA-256 accepted with a `duplicate_of` hint (Q12).
 - M1-AC6 Original file is not reachable via any unauthenticated static route; only the audited endpoint (not used by UI).
-- M1-AC7 Dashboard shows accepted + rejected uploads with reason codes and no PHI.
+- M1-AC7 Dashboard lists accepted uploads with their status and no PHI; a rejected upload shows its reason code
+  **on the upload form only** (no list of past rejections, no `documents` row); the rejection is recorded as an
+  `audit_log` row (`document_rejected`, reason code in `detail`, no target).
 - M1-AC8 **Hard timeout:** a worker function that never returns (stand-in for a hung parser) is killed at the deadline
   → typed `extraction_timeout`, no surviving process; a worker that spawns a child process leaves **no orphan child**
   after kill (the Windows leak case); a memory hog under the cap fails with `worker_memory_exceeded`; a worker crash
@@ -77,8 +79,8 @@ canaries absent from DB/logs), frontend (upload component).
 **Goal:** turn accepted files into structured text with layout and OCR quality **inside the worker** — raw text never leaves it and is never persisted.
 **Scope:** the supervisor picks up queued runs and starts the processing worker (ADR-19); the worker runs the extraction functions and, **until M3 adds redaction, returns metadata only** (page count, method per page, line/word counts, OCR mean + per-line quality, timings) — never text; the text-level checks (AC1, AC3) call the extraction functions directly in tests on synthetic documents; PDF text-layer extraction with line reconstruction from word boxes; per-page
 fallback to OCR when text is sparse (threshold config) or document is an image; OCR via Tesseract (the only engine, ADR-22, one `ocr_page()` function) with word
-confidence kept as per-line OCR quality (ADR-23); page rendering at bounded DPI; per-document timeout; `agent_events` stage events (`stage_started/finished`)
-with durations and counts; run status/stage updated; dashboard shows run stage, page count, method per page, OCR
+confidence kept as per-line OCR quality (ADR-23); page rendering at bounded DPI; per-document timeout; `agent_events` stage events (one `stage` row per stage, seq reserved at start — 08 §2)
+with durations; run status/stage updated; dashboard shows run stage, page count, method per page, OCR
 mean confidence (no text shown).
 **Out:** redaction, LLM.
 **Acceptance criteria**
@@ -95,8 +97,8 @@ mean confidence (no text shown).
   or worker process remains afterwards (verified by process listing in the test). Defaults tuned and recorded.
 - M2-AC7 **No raw text persisted** (DB scan test finds none of the planted canaries) and logs contain none.
 - M2-AC8 Run lifecycle visible: `queued → running(text_extraction) → …`, events recorded with durations.
-- M2-AC9 **Trace foundation (08):** typed event models (`extra=forbid`), gapless `seq`, `parent_seq` tree, error
-  code/category on failures; OBS-AC1, AC2, AC3, AC7, AC8 pass for the stage events.
+- M2-AC9 **Trace foundation (08):** typed event models (`extra=forbid`), stage seq reservation, gapless `seq` on
+  completed runs, `parent_seq` tree, readable `error_code` on failures; OBS-AC1, AC2, AC3, AC7, AC8 pass for the stage events.
 - M2-AC10 **Limits validated with real workloads (Q9, ADR-19):** the initial defaults (10 MB / 15 pages / 25 MP / 60 s per document / 20 s per OCR page / 1 GB job memory) are measured on a representative synthetic set (small and large text PDFs, a 15-page PDF, scanned pages at 150/300/600 DPI, noisy/rotated/low-resolution images); a report in `docs/experiments/limits-validation.md` gives time and peak memory per class; each default is kept or changed **with the measurement**, and the spec updated. The numbers are labelled "initial" until this report exists.
 - M2-AC11 **Tesseract install is checked, not assumed:** a missing/unusable Tesseract (`TESSERACT_CMD` wrong, no `eng` data) fails the run with a typed `ocr_unavailable` code and the environment check says how to fix it; the installed version is recorded in `config_snapshot`.
 **Tests:** unit (line reconstruction, OCR wrapper with stub engine), integration (real Tesseract on small fixtures,
@@ -110,8 +112,8 @@ marked `ocr`), negative (blank/rotated/bomb/timeouts), canary DB/log scans, dash
 label-anchored), per-document name propagation, allow-list; irreversible placeholder replacement (`[NAME]`, `[DATE]`…)
 returning redacted pages in the worker's typed result; residual-PHI scan (Presidio re-run) in the worker; **supervisor verification (ADR-25) constructs the `RedactedDocument`**; **header-date extractor that runs before
 redaction and returns value + source metadata together** (Q4, Q20), which the redactor converts into redacted-only
-evidence (05 §2.1); persist `document_pages` (redacted) and `redaction_records` (no
-values, no scores); `blocked` status on gate failure; dashboard: redaction summary (counts per category), redacted
+evidence (05 §2.1); persist one `redactions` row per run (redacted pages as jsonb; no
+values, no offsets, no scores — 03, ADR-27) only after verification passes; `blocked` status on gate failure; dashboard: redaction summary (placeholder counts per category, computed from the text), redacted
 text viewer, "blocked" banner. Starts with a short spike: Presidio + `en_core_web_sm` on 3 synthetic docs, run inside the worker under the real limits, to validate install, load time, memory and baseline recall before building the rest; `en_core_web_lg` is benchmarked against it (M3-AC10).
 **Out:** transformer NER, visual redaction (M8), LLM. **Not allowed:** a standalone regex detector outside Presidio.
 **Acceptance criteria**
@@ -162,8 +164,8 @@ text viewer, "blocked" banner. Starts with a short spike: Presidio + `en_core_we
 **Scope:** Pydantic schema v1.1 (05) — **no confidence field**, mandatory per-field provenance, explicit value-kind handling
 (§2.2) and ambiguous-value/date handling; **`agent/llm_client.py` — one module, one provider: Groq · `openai/gpt-oss-20b`** (free tier; selection record:
 `docs/experiments/llm-model-selection.md`), tests via a scripted HTTP transport, nothing else imports the SDK. Starts with the **M4 live spike** (steps in the selection record; needs a free Groq key; results to `docs/experiments/groq-gpt-oss-20b-spike.md`): model ID resolves, strict JSON-schema output on the LLM-facing schema (05 §2.4), tool calling with one tool, structured-output-xor-tools confirmed, reasoning handling (`include_reasoning:false`), real free-tier limits and headers, and whether the SDK accepts an injected test transport (data-terms review is **not** part of the spike — deferred, R-16); **M4 single-shot uses strict structured output and no tools**; versioned extraction prompt; **single-shot** extraction with one schema-repair
-retry; harness computes provenance spans; validators V-* (05); `extraction_results` table; V-P1 output PHI scan;
-`llm_call` trace events with usage/cost (08); dashboard: results table with value/unit/range/flag, per-field
+retry; harness computes provenance spans; validators V-* (05) reporting readable codes; `extraction_results` table; V-P1 output PHI scan;
+`llm_call` trace events with token usage (08; cost computed from the price config); dashboard: results table with value/unit/range/flag, per-field
 provenance (page + highlighted redacted snippet), warnings panel, validation status badge.
 **Out:** tool-using loop (M5), review actions.
 **Acceptance criteria**
@@ -171,9 +173,11 @@ provenance (page + highlighted redacted snippet), warnings panel, validation sta
 - M4-AC2 Each validator has passing and failing unit tests (≥ 1 each); `validation_status` derivation correct.
 - M4-AC3 Hallucinated value (not in snippet), fabricated snippet, wrong test↔value pairing, bad numeric parse, flag
   mismatch → each caught by its named rule.
-- M4-AC4 Non-JSON / extra-field / wrong-type LLM output → one repair retry then `failed(invalid_output)`, draft kept.
+- M4-AC4 Non-JSON / extra-field / wrong-type LLM output → one repair retry then `failed(invalid_output)`; the last
+  JSON-parseable draft is stored with `validation_status = invalid_output` and approval refuses it; if no reply parsed
+  as JSON, no `extraction_results` row exists.
 - M4-AC16 **Provider capability evaluation recorded (ADR-07):** the spike report states pass/fail for each required capability (extraction quality on 3 synthetic documents against ground truth, strict structured output, tool calling with `submit_extraction`-style arguments, structured-xor-tools, reasoning exclusion, limits/headers); a **failed capability stops the milestone and returns to you** with the OpenRouter/DeepSeek alternative — it does not silently switch provider.
-- M4-AC17 **Severity model (05 §3.1, ADR-24):** every rule in the classification table has a test showing its severity and effect — C-stop rules (V-S1 after repair retries, V-P1) end the run with no stored result; C-reject rules store a result with `validation_status=failed` that approval refuses; W rules yield `passed_with_warnings` and change no value; **only V-N3 and date ambiguity set `status=uncertain`**, and a test fails if any other rule mutates a field's status; the model-supplied status cannot set `uncertain` by itself.
+- M4-AC17 **Severity model (05 §3.1, ADR-24):** every rule in the classification table has a test showing its severity and effect — C-stop rules (V-S1 after repair retries, V-P1) end the run with no approvable result (V-S1 keeps its draft as `invalid_output`); C-reject rules store a result with `validation_status=failed` that approval refuses; W rules yield `passed_with_warnings` and change no value; **only V-N3 and date ambiguity set `status=uncertain`**, and a test fails if any other rule mutates a field's status; the model-supplied status cannot set `uncertain` by itself.
 - M4-AC5 **LLM request capture test:** across the whole dataset, no PHI canary appears in any HTTP request the client
   sends (using a recording `ScriptedTransport` inside the real client); only synthetic redacted text from a **verified** `RedactedDocument` is ever sent.
 - M4-AC6 Missing fields are explicit (`status: missing`) — a doc with no reference ranges yields `missing`, not `null`/guess.
@@ -182,9 +186,13 @@ provenance (page + highlighted redacted snippet), warnings panel, validation sta
   model name is the only LLM setting read from config (changing it needs no code change). The Groq base URL is a constant in that module, not a setting.
 - M4-AC8 One live smoke test (`-m llm_live`, off by default, synthetic doc, request-capped) passes against Groq with the pinned model
   using **strict structured output only** (no tools) and `include_reasoning:false`; the request is paced under the free-tier limits.
-- M4-AC9 Token usage and cost recorded on the run and on each `llm_call` event; totals equal the sum of events (OBS-AC4).
+- M4-AC9 Token usage recorded on each `llm_call` event; run totals and cost are computed from events and the price
+  config (no stored counters); totals match a hand-counted fixture (OBS-AC4).
+- M4-AC18 **Finding format (05 §3, v0.5):** every finding in `validation_report` has `{rule, severity, row, test, field}`
+  with a readable `rule` code; report-level findings (`ambiguous_date`, `no_result_rows`) have `row` and `test` null;
+  `test` equals the `test_name` of row `row`; no finding contains a value.
 - M4-AC10 **Provenance:** for every dataset document, every `present` field has page + snippet + harness-computed
-  spans (V-G5); each span, when sliced from the stored `document_pages.redacted_text`, equals the snippet; a snippet
+  spans (V-G5); each span, when sliced from the stored `redactions.pages[].text` of that page, equals the snippet; a snippet
   not on the cited page, or a model-supplied span, is rejected.
 - M4-AC11 **No model confidence:** the generated JSON Schema, the prompt, the DB columns and the API responses contain
   no confidence/certainty field (a test greps the schema and fails if one appears; **only `ocr_`-prefixed OCR-quality names, ADR-23, are allowed**, and none is in the LLM-facing schema or prompt); a model reply that includes one is
@@ -197,8 +205,8 @@ provenance (page + highlighted redacted snippet), warnings panel, validation sta
   qualitative kept; empty ⇒ `missing`; `13,5` ⇒ `unparsed`/`uncertain` + V-N3 with no numeric; flag and unit split out
   and not recomputed/converted); validators V-N1/N2/N3, V-M1, V-S2 each have a passing and a failing case.
 - M4-AC14 Client behaviour: a 429 response (scripted, with `Retry-After`) ⇒ bounded backoff then `failed(provider_rate_limited)`; the client-side token pacer delays a request that would exceed the configured per-minute budget (no tight retry loop); a reply with
-  a reasoning/thinking section is stripped before validation and absent from DB/trace; model and token usage
-  are recorded on each `llm_call` event.
+  a reasoning/thinking section is stripped before validation and absent from DB/trace; token usage is recorded on
+  each `llm_call` event and the model in the run's `config_snapshot`; a truncated reply is recorded as `output_truncated`.
 - M4-AC15 **Missing is never zero; printed form preserved (05 §2.2):** empty/whitespace/`--`/`N/A`/`ND`/`-` inputs yield
   `numeric = null` (never 0, NaN or ""); a printed `0`/`0.0` yields `numeric = 0` with `raw` intact; `13.50` keeps
   `raw:"13.50"`; `≤`/`≥` and `< 0.5` spacing preserved in `raw`; V-N4 and the character-for-character V-G2 each have a
@@ -212,14 +220,14 @@ provenance (page + highlighted redacted snippet), warnings panel, validation sta
 **Scope:** tool registry (`get_page`, `check_extraction`, `submit_extraction`) with typed IO + permissions; **tools-only requests** (Groq cannot combine tools with structured output; the draft arrives as `submit_extraction` arguments whose schema is the LLM-facing schema of 05 §2.4 and which the harness validates itself); no parallel tool calls; the client-side pacer keeps the loop under the free-tier token budget; loop with
 budgets and bounded retries; pre/post hook **interception points** (trace, budget, output PHI scan) with an empty rail slot that M5b fills with NeMo
 Guardrails — no rail logic or injection detector is built in M5;
-`agent_events` full vocabulary as defined in **08** (tool calls, durations, errors, retry linkage, model usage,
-guardrail events with `engine`); cost accounting from `config/model_prices.yaml`; dashboard run-timeline (steps, tool
+`agent_events` full vocabulary as defined in **08** (tool calls, durations, errors, retry attempts, token usage,
+guardrail events with `detail.engine`); cost computed from `config/model_prices.yaml`; dashboard run-timeline (steps, tool
 calls, tokens, cost, retries, failure reasons).
 **Out:** subagents, MCP, planner.
 **Acceptance criteria**
 - M5-AC1 Happy path: model calls `get_page` → `check_extraction` → `submit_extraction`; trace shows each step.
-- M5-AC2 Schema-invalid output triggers repair retry ≤ 2, then clean failure; each retry recorded with `attempt`,
-  `retry_of_seq`, `retry_reason` (OBS-AC5).
+- M5-AC2 Schema-invalid output triggers repair retry ≤ 2, then clean failure; each retry recorded with `attempt ≥ 2`,
+  and the attempt it repeats carries the reason as its `error_code` (OBS-AC5).
 - M5-AC3 Budget enforcement: scripted looping model hits max steps/LLM calls → `failed(budget_exceeded)` — never hangs.
 - M5-AC4 Tool guardrails: unknown tool, forbidden tool, malformed args → structured error returned to the model; 3
   misuses abort the run.
@@ -231,7 +239,8 @@ calls, tokens, cost, retries, failure reasons).
 - M5-AC6 Harness re-validates `submit_extraction` itself; a model claiming "valid" with invalid content is rejected.
 - M5-AC7 Trace contains no PHI/prompt bodies by default (canary scan); with `TRACE_CONTENT=true` content appears
   (verifies the switch works, in synthetic-only test).
-- M5-AC8 Per-run tokens, cost, duration, retries, provider/model visible in dashboard and equal the sum of events.
+- M5-AC8 Per-run tokens, cost, duration, retries (computed from events) and provider/model (from `config_snapshot`)
+  visible in the dashboard.
 - M5-AC9 OBS-AC4–AC10 (08) all pass, including timeline fixtures for happy, retry, budget-exceeded and blocked runs.
 **Tests:** agent execution tests with scripted `ScriptedTransport` (happy, malformed, loop, tool abuse, injection), unit
 tests for hooks/budgets, API tests for events.
@@ -243,7 +252,7 @@ tool-call policy) using its built-in capabilities, and measure it against hooks-
 **Scope:** `nemoguardrails` as an optional extra, pinned; declarative rails config; built-in rails first, **custom
 Python actions only where application-specific behaviour is required** (each justified in writing); integration through
 the M5 hook points (04 §5); `GUARDRAILS_ENGINE = nemo | harness | both | none` (`harness` = hooks-only baseline for the comparison,
-`none` = dev/test only); `guardrail` events with `engine`/`action`; the three-arm comparison; findings document.
+`none` = dev/test only); `guardrail` events with `detail.engine` and an `ok`/`rejected`/`warned` outcome; the three-arm comparison; findings document.
 **Out:** a custom regex injection/jailbreak framework; moving file validation, PHI redaction/gate, execution limits or
 output-schema validation into NeMo; letting NeMo own the conversation or the LLM calls; any "NeMo-only" experiment that
 turns off an application-level security check.
@@ -268,10 +277,10 @@ turns off an application-level security check.
   the "NeMo only" arm is described and measured **only** as LLM-interaction guardrails (input rail, output rail, tool-call
   policy).
 - M5b-AC6 Rails see only redacted content; canary scan over NeMo inputs, logs and traces is clean.
-- M5b-AC7 Every rail decision is a `guardrail` event with `engine` and `action` (OBS-AC9); an input-rail hit surfaces
+- M5b-AC7 Every rail decision is a `guardrail` event with `detail.engine` and an outcome (OBS-AC9); an input-rail hit surfaces
   as V-I1 on the result.
 - M5b-AC8 NeMo can only add blocks: a case NeMo allows and a deterministic boundary blocks is still blocked.
-- M5b-AC9 Any LLM-backed rail is an accounted `guardrail` call (tokens, call budget) via our single LLM client; none are
+- M5b-AC9 Any LLM-backed rail is an accounted `llm_call` (tokens, call budget) via our single LLM client, next to its `guardrail` decision event; none are
   enabled by default.
 - M5b-AC10 Written recommendation: which rails to keep, where custom actions were needed, and what NeMo did not
   provide — decided with you before M6.
@@ -302,18 +311,22 @@ second provider in the MVP); metrics from 07; markdown + JSON report; cost-per-d
 
 ## M7 — Review, Correction, Approval, History (M)
 **Goal:** the human-in-the-loop workflow and audit trail.
-**Scope:** review API (`POST /results/{id}/review`), field corrections with reason codes, re-validation on correction,
-approve/reject, reviewer note redaction (R-12), audit entries for views/reviews, history view per document (runs,
+**Scope:** review API (`POST /results/{id}/review`), field corrections with reason codes (stored in `reviews.corrections`, 03), re-validation on correction,
+approve/reject, no free-text reviewer note (v0.5, R-12), audit entries for views/reviews, history view per document (runs,
 statuses, reviews), reprocess action; dashboard review screen (warnings first; provenance — page + highlighted
 redacted snippet — beside each field; edit inline; mark missing/uncertain; approve requires acknowledging warnings).
 **Acceptance criteria**
-- M7-AC1 Editing a field stores original + corrected values + reason; machine `result_json` stays immutable; the
-  corrected field keeps its machine provenance and is marked `corrected` (05 §2.1).
+- M7-AC1 Editing a field stores `{row, test, field, value, reason_code}` in the review's `corrections`; the original
+  value stays in the immutable `result_json`; `apply_corrections` (pure, unit-tested) produces the final result on read;
+  the corrected field keeps its machine provenance and is marked `corrected` (05 §2.1); corrections to header dates use
+  `row`/`test` null and `field` = the date field.
 - M7-AC2 Corrections re-run validators; approval blocked while any **critical (C)** finding remains (except where the reviewer explicitly marks the field missing/uncertain, 05 §3.1); warnings require acknowledgement but do not block.
 - M7-AC3 Approve/reject recorded with actor/time; latest review determines displayed state; full history retained.
-- M7-AC4 Reviewer note containing a canary identifier is redacted before storage.
+- M7-AC4 The review API accepts no free text: a request with a `note` or any unknown key is rejected (`extra=forbid`);
+  correction `value`s are schema-validated field objects; the review screen warns not to type patient identifiers.
+  Residual risk stated in R-12: a reviewer can still type PHI into a value field (Presidio is not loaded in the API process, ADR-19).
 - M7-AC5 Audit log lists upload, redacted-text view, result view, review, reprocess; contains no PHI.
-- M7-AC6 History page shows all runs and their outcomes, model/provider, cost.
+- M7-AC6 History page shows all runs and their outcomes, model/provider (from `config_snapshot`), tokens and cost (computed from events).
 - M7-AC7 Reprocessing creates a new run; old runs and reviews remain.
 **Tests:** unit (correction application), API, integration (audit completeness), frontend component tests, manual script.
 

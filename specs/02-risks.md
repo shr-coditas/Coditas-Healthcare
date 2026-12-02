@@ -1,6 +1,6 @@
 ﻿# 02 — Technical and Healthcare-Specific Risks
 
-Status: Draft · Spec version: v0.4. Likelihood (L) / Impact (I): H / M / L. "Milestone" = where the mitigation is built and tested.
+Status: Draft · Spec version: v0.5 (v0.5: R-12 mitigation changed — no reviewer free text). Likelihood (L) / Impact (I): H / M / L. "Milestone" = where the mitigation is built and tested.
 
 ## A. Patient-safety / data-correctness risks (the ones that matter most)
 
@@ -22,7 +22,7 @@ Status: Draft · Spec version: v0.4. Likelihood (L) / Impact (I): H / M / L. "Mi
 | R-09 | **Over-redaction destroys clinical content** (Presidio reading "Hemoglobin A1c"/eponym test names as PERSON, ranges like `12-15` as dates, numbers as phones/ZIPs). | M | M | Allow-list + precision corpus of test names/numbers/units/ranges; recognizer thresholds tuned on measurements; V-G7 flags placeholders inside a value span; over-redaction rate reported. | M3, M4 |
 | R-10 | **PHI in logs / exceptions** — e.g. Pydantic `ValidationError` echoes input values; stack traces include text. | H | H | Central safe logger with field allowlist; exception sanitiser; error responses carry codes not messages; canary-in-logs test across the whole pipeline. | M0, M8 |
 | R-11 | **PHI in metadata**: PDF Info/XMP fields, EXIF GPS, filenames. | M | M | Metadata never read into logs/LLM input; filename not stored (Q6); derivatives (M8) strip metadata. | M1, M8 |
-| R-12 | **PHI in free-text reviewer notes / corrections.** | M | M | Run the redaction module over reviewer free-text before storing; UI warns. | M7 |
+| R-12 | **PHI in reviewer input / corrections.** | M | M | **v0.5:** there is no free-text reviewer note — the review API rejects any free text (`extra=forbid`); corrections are schema-validated field objects with a reason code; the UI warns not to type patient identifiers. *Residual risk:* a reviewer can still type PHI into a correction value; Presidio is not loaded in the API process (ADR-19), so it is not scanned. Accepted for synthetic-only use. | M7 |
 | R-13 | **LLM echoes residual PHI in its output** (e.g. in `provenance.snippet`). | L | M | Residual-PHI scan on the LLM output (V-P1) before persisting; hit ⇒ quarantine result. | M4 |
 | R-14 | **Original documents reachable by path guessing / static serving.** | L | H | UUID storage keys, folder outside any served path, no static mount, access only via audited endpoint; localhost-only binding. | M1 |
 | R-15 | **Trace content captures PHI-bearing prompts.** | M | M | Traces store sizes/hashes/ids by default; content capture behind `TRACE_CONTENT=true`, dev + synthetic only, off in tests. | M5 |
