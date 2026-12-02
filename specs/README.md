@@ -1,0 +1,92 @@
+# Specifications — Healthcare Document Intelligence Harness
+
+**Status of this folder: DRAFT v0.4 — awaiting review. No implementation has started.**
+
+These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
+fixed first (with your approval), then the code.
+
+## Index
+
+| # | Document | What it answers |
+|---|----------|-----------------|
+| 00 | [requirements-analysis](00-requirements-analysis.md) | What is ambiguous or in tension in CLAUDE.md? What defaults do I propose? |
+| 01 | [scope-and-architecture](01-scope-and-architecture.md) | What is in the MVP, how is it built, and why (decisions + alternatives)? |
+| 02 | [risks](02-risks.md) | What can go wrong technically and in healthcare terms, and how do we mitigate it? |
+| 03 | [database-design](03-database-design.md) | PostgreSQL tables, constraints, and what we deliberately do *not* store |
+| 04 | [harness-concepts](04-harness-concepts.md) | Which harness concepts we build now vs. defer, and the bounded agent design |
+| 05 | [extraction-schema-and-validation](05-extraction-schema-and-validation.md) | The lab-report JSON schema and the deterministic validation rules |
+| 06 | [milestones](06-milestones.md) | Small vertical-slice milestones with acceptance criteria and tests |
+| 07 | [testing-and-evaluation](07-testing-and-evaluation.md) | Test strategy, synthetic dataset, accuracy metrics, PHI canary tests |
+| 08 | [observability-and-trace](08-observability-and-trace.md) | The execution-trace structure: events, tool calls, durations, errors, retries, model usage |
+
+| 09 | [change-traceability](09-change-traceability.md) | Each requested change → spec, ADR, acceptance criteria; what was asked vs. what I chose |
+
+Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object probe; LLM model selection).
+
+Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
+
+## Change log
+
+**v0.4, round 4** (decisions applied; full mapping D1–D9 in [09](09-change-traceability.md))
+- **LLM provider (D1):** Groq `openai/gpt-oss-20b`, free, one module, no abstraction; paper evaluation in `docs/experiments/llm-model-selection.md`, conditional on a live spike. Structured output (M4) and tools (M5) are used separately; LLM-facing all-required schema (05 §2.4). ADR-07, M4-AC16.
+- **PHI redaction in the worker (D2):** parse, OCR, header dates, Presidio and residual scan run in the supervised child worker; supervisor verifies the result (ADR-25) and everything fails closed with zero LLM requests. ADR-19 rewritten (trade-offs, alternatives A/B/C), ADR-25 new, R-37/R-38. M3-AC5/6 rewritten, M3-AC16–19.
+- **Limits (D3):** 60 s / 20 s / 1 GB kept as *initial configurable* limits, validated by M2-AC10 / M3-AC10.
+- **Q22 (D4)** kept. **Q2 (D5)** Docker Compose + PostgreSQL 16 (ADR-26, M0-AC7). **Q3 (D6)** Tesseract only (ADR-22, M2-AC11). **Q18 (D7)** `en_core_web_sm` first, benchmark vs `lg` (M3-AC10).
+- **OCR quality (D8):** per-line OCR confidence kept as an engine measurement (ADR-23, `line_ocr_confidence`, V-O1, M6-AC7).
+- **Severity (D9):** critical (stop/reject) vs warning; only V-N3 and date ambiguity mark fields uncertain (05 §3.1, ADR-24, M4-AC17).
+- **Environment findings (2026-12-03):** Docker daemon not running; Tesseract not installed.
+- **Versions:** all files now `Spec version: v0.4`; all remain **Draft**.
+
+**v0.3, round 3** (refinements; full mapping in [09](09-change-traceability.md))
+- **One provider, no abstraction layer:** OpenRouter · `deepseek/deepseek-v3.2` · DeepInfra selected (not free; evidence in
+  `docs/experiments/llm-model-selection.md`); deviation from CLAUDE.md §6 recorded, CLAUDE.md untouched (ADR-07).
+- **Process roles clarified:** FastAPI / supervisor / processing worker (01 §2.1, ADR-03, Q11).
+- **ADR-19 expanded and evidenced:** worker assignment before work, child-process limit, tree kill, memory failures,
+  unexpected exits, portability limits; probe + results in `docs/experiments/`.
+- **NeMo comparison:** application-level checks active in every arm; NeMo-only = LLM-interaction guardrails only (M5b-AC11).
+- **Ambiguous dates** never silently interpreted (05 §2.3, ADR-21); **missing numeric never zero, printed form preserved**
+  (05 §2.2, ADR-20).
+- **Versions:** all files carried `Spec version: v0.3` at that point (superseded by v0.4 above).
+
+**v0.3** (review round 2)
+1. **Hard timeouts** — ADR-19 (01): PDF parsing/OCR run in a killable worker with Windows Job Object tree-kill and
+   memory cap; verified by a probe on this machine; built in M1, reused in M2 (M1-AC8, M2-AC6).
+2. **Free/low-cost DeepSeek via Groq/OpenRouter** — Q1; *(refined in round 3: single provider, OpenRouter · deepseek-v3.2 ·
+   DeepInfra, no provider abstraction)*; risks (rate limits, data terms, model churn) in 04 §3, R-16, R-33; confirmed in an M4 spike.
+3. **Own repository** — `git init -b main` + `.gitignore` done inside the project; no commit yet (Q17 resolved).
+4. **Value-case handling** — schema `value{raw,kind,comparator,numeric}`, defined en-US locale rule, nine documented
+   cases, rules V-N3/V-M1/V-S2, test M4-AC13 (05 §2.2).
+5. **NeMo Guardrails is now the primary LLM-guardrail framework** (ADR-16 rewritten, 04 §5, M5b): built-ins first,
+   custom actions only when needed, no parallel regex framework; deterministic boundaries (file validation, PHI
+   verification, limits, schema validation) stay outside it; three-arm comparison kept.
+6. **Date provenance** — dates extracted before redaction, returned with source metadata, redacted evidence only,
+   LLM never involved (ADR-09, 05 §2.1, M3-AC13/14, M4-AC12).
+
+**v0.2** (review round 1)
+1. **Model confidence removed completely** — no `confidence_hint`, no detector score column, no confidence in metrics/UI
+   (05, 03, 01 ADR-08, 07). OCR word confidence is kept: it is an engine measurement used only by V-O1. *Say if you want it removed too.*
+2. **NeMo Guardrails** — new milestone M5b, ADR-16, optional dependency, three-arm comparison (04 §5, 06). *(Upgraded to primary framework in v0.3.)*
+3. **Presidio is the primary PHI detector** — ADR-04 rewritten; regex survives only as custom Presidio recognizers
+   (01, 06 M3, 02 R-08/R-09/R-31, 00 Q18).
+4. **Execution trace defined** — new spec 08; `agent_events` redesigned (03); acceptance criteria OBS-AC1–10.
+5. **Extraction provenance** — schema v1.1: every field has page + redacted snippet + harness-computed spans
+   (05 §2.1, ADR-17, rules V-G1–G7, M4-AC10–12).
+
+New decisions needing you: **Q18** (spaCy model), **Q19** (NeMo time-box), **Q20** (header-date provenance shows a placeholder).
+
+## How each milestone will run (SDD loop)
+
+1. **Spec**: milestone section in `06-milestones.md` (and any affected spec) is reviewed/approved by you.
+2. **Tests first**: acceptance criteria (`M<n>-AC<k>`) become named tests.
+3. **Implement** the smallest thing that passes.
+4. **Verify**: automated tests + manual walk-through in the dashboard, which I will script for you.
+5. **Document**: update specs/README/ADRs; record any deviation.
+6. **You approve** before the next milestone starts. Only one milestone is in flight at a time.
+
+## Conventions
+
+- IDs: acceptance criteria `M2-AC3`, validation rules `V-G1`, risks `R-07`, decisions `ADR-05`, questions `Q3`.
+- Spec status values: `Draft` → `Approved` → `Implemented`. Everything is `Draft` today.
+- Anything marked **[DECISION NEEDED]** blocks the milestone it names.
+- Synthetic data only. No real patient data enters this repository, ever.
+- Not a HIPAA-compliance claim. Compliance needs separate professional assessment (CLAUDE.md §4).

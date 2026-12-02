@@ -1,0 +1,39 @@
+# --- Secrets / environment ---
+.env
+.env.*
+!.env.example
+
+# --- PHI-safety: real or generated documents never get committed by accident ---
+# Original-document store and any runtime data
+storage/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+# ...except the synthetic dataset (Faker-generated, never real documents; see specs/07)
+!backend/tests/data/synthetic/**
+!docs/**/*.png
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+
+# --- Local DB / logs / editors ---
+*.log
+pgdata/
+.idea/
+.vscode/
+.claude/settings.local.json

@@ -1,0 +1,188 @@
+# 09 — Change Traceability (v0.4)
+
+Status: Draft · Spec version: v0.4. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
+from what I **chose** (so nothing inferred is presented as a requirement).
+
+Legend — **Asked** = your words. **Chosen** = my decision to make it concrete; needs your confirmation (§3).
+
+## 1. The six requested changes (v0.3, review round 2)
+
+### C1 — Investigate hard processing timeouts for PDF parsing and OCR
+| Item | Mapping |
+|------|---------|
+| **Asked** | "investigate how to enforce hard processing timeouts for PDF parsing and OCR" |
+| Specs | 01 ADR-19 (mechanism), 01 §2.1 (who enforces), 00 Q9 + Q21, 02 R-18, R-19, R-35, 07 §1 (isolation tests), 08 §3 (worker error codes) |
+| ADR | **ADR-19** (revised v0.3, **revised again v0.4** — see §3 D2/D3); related **ADR-03** |
+| Acceptance criteria | **M1-AC8** (hard timeout, orphan child, memory, crash), **M1-AC9** (roles), **M1-AC10** (Job Object contract), **M2-AC6** (real parsers/OCR on pathological input), OBS-AC7 |
+| Evidence | `docs/experiments/adr-19-windows-job-object-probe.md` + `adr-19-probe/job_object_probe.py` |
+| **Chosen** | Job Object over alternatives; defaults 60 s/document, 20 s/OCR page, 1 GB job memory, `ActiveProcessLimit` 3 — **v0.4: kept as *initial configurable limits* to be validated with real workloads (M2-AC10, M3-AC10)** |
+
+### C2 — Use a free/low-cost model (Groq or OpenRouter, "mostly deepseek"); refined in round 3 to one provider, no abstraction; **superseded in v0.4 by D1 (Groq `gpt-oss-20b`)**
+| Item | Mapping |
+|------|---------|
+| **Asked** | Round 2: "free model from groq or openrouter (mostly going for deepseek)". Round 3: one free/low-cost provider; one specific model chosen on availability, tool-calling/structured-output support and acceptable data terms; integrate directly into the extraction component, **no provider-abstraction layer**, modular for a future refactor, **no multi-provider support in the MVP**; synthetic documents only |
+| Specs | 00 Q1, 01 ADR-07 + dependency table + layout (`agent/llm_client.py`), 04 §3 "LLM integration", 02 R-16, R-33, 06 M4 scope + dependencies, 07 canary technique, 08 `llm_call` fields |
+| ADR | **ADR-07** (revised v0.3, user-directed) |
+| Acceptance criteria | **M4-AC5** (no PHI in LLM requests), **M4-AC7** (modular, not multi-provider), **M4-AC8** (live smoke), **M4-AC14** (429 / reasoning text), **M6-AC3** (models compared by config on the same provider), OBS-AC4 |
+| Evidence | `docs/experiments/llm-model-selection.md` |
+| **Chosen** | *(v0.3, now superseded)* OpenRouter · `deepseek/deepseek-v3.2` · upstream DeepInfra, with Groq as fallback. **v0.4: reversed at your direction (free provider first) — see D1.** The recorded **deviation from CLAUDE.md §6** stands |
+
+### C3 — The project has its own repository
+| Item | Mapping |
+|------|---------|
+| **Asked** | "this project is supposed to have its own repository" |
+| Specs | 00 Q17, 02 R-26, 06 M0 scope; file `.gitignore` |
+| ADR | none — operational decision recorded as **Q17** (resolved) |
+| Acceptance criteria | **M0-AC6** |
+| **Chosen** | `git init -b main` performed; ignore rules; no commit made; remote undecided |
+
+### C4 — Schema must explicitly handle nine document-value cases
+| Item | Mapping |
+|------|---------|
+| **Asked** | The table: `13.5`, `< 0.5`, `> 100`, `Negative`, `Not detected`, empty value, `13,5`, `13.5 H`, `13.5 mg/dL` with the stated expected behaviours (preserve numeric / operator / qualitative; empty ⇒ missing; `13,5` not silently interpreted without a defined locale rule; preserve flag; preserve unit) |
+| Specs | 05 §2 (schema `value{…}`), **05 §2.2** (nine-case table + locale rule), rules V-N1–V-N4, V-M1, V-S2, V-G2; 07 §3 dataset dimensions; 02 R-34 |
+| ADR | **ADR-20** (05) |
+| Acceptance criteria | **M4-AC13** (nine cases), **M4-AC15** (missing never zero; printed form preserved) |
+| **Chosen** | The en-US locale rule itself; `N/A`/`--` preserved as qualitative; `unparsed` kind; unicode `≤`→`<=` mapping |
+
+### C5 — NeMo Guardrails as the primary LLM-interaction guardrail framework
+| Item | Mapping |
+|------|---------|
+| **Asked** | Primary framework for LLM-interaction guardrails; built-ins wherever suitable; custom Python actions only for application-specific behaviour; no separate regex guardrail framework; essential file validation, PHI redaction verification, execution limits and output schema validation stay in their own components; NeMo not a prerequisite for deterministic boundaries; compare NeMo vs hooks vs combined (M5b). Round 3: keep the three-way comparison, keep application-level security checks active in every experiment, NeMo-only refers only to LLM-interaction guardrails |
+| Specs | **04 §5** (decision, boundary table, comparison), 01 dependency table, 00 Q19, 02 R-29, R-30, 05 V-I1, 08 `guardrail` event, 07 §1 |
+| ADR | **ADR-16** (rewritten v0.3) |
+| Acceptance criteria | **M5b-AC1–AC11** — notably **AC3** (no parallel framework), **AC4** (boundaries independent of NeMo), **AC5** (three-arm comparison), **AC11** (application checks active in every arm; NeMo-only = LLM-interaction only); OBS-AC9 |
+| **Chosen** | "Hooks only" baseline heuristic placed under `eval/`; `none` engine mode for the independence test only; 1–2-day time-box |
+
+### C6 — Date provenance
+| Item | Mapping |
+|------|---------|
+| **Asked** | Extract dates locally before redaction; the extraction function returns the date and source metadata together; store redacted evidence, not the original unredacted source line; never ask the LLM to generate provenance for locally extracted dates |
+| Specs | **05 §2.1** (header-dates steps 1–4), 01 stage table (3b, 4) + **ADR-09**, 00 Q4 + Q20, 05 ADR-17, 03 (`result_json` provenance) |
+| ADR | **ADR-09** (revised v0.3), **ADR-17** |
+| Acceptance criteria | **M3-AC13**, **M3-AC14**, **M4-AC12**, M4-AC10 |
+| **Chosen** | The `HeaderDate` field names; storing the printed date text (`raw`) alongside the value |
+
+## 2. Round-3 refinements and where they landed
+
+| # | Request (round 3) | Specs | ADR | Acceptance criteria |
+|---|-------------------|-------|-----|---------------------|
+| R3-1 | One provider, one model, direct integration; synthetic only | see C2 | ADR-07 | M4-AC5/AC7/AC8/AC14 |
+| R3-2 | Resolve Q11 vs ADR-19: describe FastAPI, supervisor, processing worker | 00 Q11, **01 §2.1**, 01 ADR-03 | ADR-03, ADR-19 | M1-AC9 |
+| R3-3 | Job Objects: assignment before processing, child-process restrictions, tree termination, memory failures, unexpected exits, portability limits (no extra abstractions) | **01 ADR-19** (lifecycle, limits table, classification, portability) | ADR-19 | M1-AC8, M1-AC10 |
+| R3-4 | NeMo: keep three-way comparison; app-level checks active in every experiment; NeMo-only = LLM-interaction guardrails only | 04 §5 "Comparison" | ADR-16 | M5b-AC11 |
+| R3-5 | Ambiguous dates are never silently interpreted | **05 §2.3**, V-D3, 00 Q22, 02 R-36 | **ADR-21** | **M3-AC15** |
+| R3-6 | Missing numeric never zero; preserve printed form | **05 §2.2** (two guarantees), V-N4, V-G2 | ADR-20 | M4-AC15 |
+| R3-7 | Version consistency (v0.2 → v0.3) | `Status:` line of every spec file + README | — | Checked by grep (see §4) |
+| R3-8 | Change traceability | this file | — | — |
+| R3-9 | ADR-19 evidence for the Job Object experiment | `docs/experiments/adr-19-windows-job-object-probe.md`, probe script | ADR-19 | M1-AC8, M2-AC6 |
+
+## 3. Round-4 decisions (v0.4) — nine requested changes
+
+Each row: what you **asked**, where it landed, the ADR, and the acceptance criteria that prove it. "Chosen" = detail I added that you did not state.
+
+### D1 — LLM provider: free first; evaluate Groq `gpt-oss-20b`; no provider abstraction
+| Item | Mapping |
+|------|---------|
+| **Asked** | "My preference is a free provider… First evaluate Groq's `gpt-oss-20b` against the required extraction, structured-output, and tool-calling capabilities. Do not introduce a provider abstraction." |
+| Specs | 00 Q1; 01 ADR-07, dependency table (Groq client row), layout; 04 §3 "LLM integration" + failure matrix; 05 §2.4 (LLM-facing schema); 02 R-16, R-33, R-39; 06 M4 scope + dependencies, M5 scope, M6; 07 cost row; 08 `llm_call` fields |
+| ADR | **ADR-07** (revised v0.4) |
+| Acceptance criteria | **M4-AC16** (capability evaluation recorded; failed capability stops and returns to you), **M4-AC7** (no abstraction), **M4-AC8** (live smoke, structured only), **M4-AC14** (429/pacer/reasoning), **M5-AC10** (tools-only protocol), M6-AC3 |
+| Evidence | `docs/experiments/llm-model-selection.md` (paper evaluation: **pass on paper**, conditional on live spike) |
+| **Chosen** | Structured output for M4, tools for M5 (they cannot be combined on Groq); separate all-required LLM-facing schema; client-side pacer; reasoning excluded; SDK-vs-`httpx` decided in the spike; the live spike needs a free key and is **not yet run** |
+
+### D2 — PHI redaction moves into the supervised child worker; supervisor verifies; fail closed
+| Item | Mapping |
+|------|---------|
+| **Asked** | PDF parsing, OCR, PHI detection and redaction inside the supervised child worker with no DB/network access; supervisor must receive a **successful, verifiable redaction result before any LLM request**; worker failure, timeout, malformed results or failed verification **fail closed**; document trade-offs; update ADR-19 and ACs |
+| Specs | 00 Q11; 01 §2.1 (rewritten), stage table (3, 3b, 4, 5 in worker; new 5b), trust-boundary text, ADR-03, ADR-04, ADR-05, ADR-09, **ADR-19** (contents, trade-off table, alternatives A/B/C), **ADR-25** (contract + fail-closed table); 03 `current_stage`, error codes; 04 failure matrix + loop input check; 05 §2.1 header-date steps; 02 R-35, **R-37, R-38**; 07 §2; 08 §2, error codes, `verification` stage |
+| ADR | **ADR-19** (v0.4), **ADR-25** (new), ADR-03/04/05/09 (revised) |
+| Acceptance criteria | **M3-AC5, M3-AC6** (rewritten), **M3-AC16** (redaction only in worker), **M3-AC17** (fail-closed matrix, zero LLM requests), **M3-AC18** (verification contract / tampering), **M3-AC19** (worker contents), M1-AC9/AC10 (no DB/network *granted*), OBS-AC11 |
+| **Chosen** | One worker for parse+OCR+redact (alternative A); the eight verification checks; honest limit — verification proves integrity, **not completeness**; "no DB/network" is *none granted* (Job Objects do not block sockets) — **not OS-enforced**; M2 returns metadata only because redaction does not exist yet |
+
+### D3 — Timeouts: keep 60 s / 20 s / 1 GB as initial configurable limits
+| Item | Mapping |
+|------|---------|
+| **Asked** | Retain 60 s per document, 20 s per OCR page, 1 GB worker memory as initial configurable limits subject to validation with real parser workloads |
+| Specs | 00 Q9; 01 ADR-19 limits table ("initial, configurable"); 02 R-35, R-38; 07 §4 "Limits validation" |
+| ADR | ADR-19 |
+| Acceptance criteria | **M2-AC10** (limits validated on real workloads; report), **M3-AC10** (spaCy load/memory vs limits), M6-AC8 |
+| **Chosen** | The 60 s now also covers model load + redaction + residual scan; a limit may be changed only with the measurement recorded in the spec |
+
+### D4 — Q22: never assume US date ordering
+| Item | Mapping |
+|------|---------|
+| **Asked** | Keep the current decision; do not assume US date ordering when a date is ambiguous |
+| Specs | 00 Q22; 05 §2.3 ("Decision kept"), V-D3; 01 ADR-09 |
+| ADR | **ADR-21** (unchanged) |
+| Acceptance criteria | **M3-AC15** (unchanged) |
+| **Chosen** | Nothing new — open-question wording removed |
+
+### D5 — Q2: Docker Compose with PostgreSQL 16
+| Item | Mapping |
+|------|---------|
+| **Asked** | Select Docker Compose with PostgreSQL 16 |
+| Specs | 00 Q2; 03 §5 (ADR-26), §7; 01 layout (`docker-compose.yml`); 06 M0 scope |
+| ADR | **ADR-26** (new, in 03) |
+| Acceptance criteria | **M0-AC7** (compose service, loopback binding, secrets, test DB, daemon-down message) |
+| **Chosen** | Loopback-only binding, named volume, `.env` credentials, separate `healthcare_test` DB; environment finding: Docker daemon **not running** on 2026-12-03 |
+
+### D6 — Q3: Tesseract is the only OCR engine
+| Item | Mapping |
+|------|---------|
+| **Asked** | Tesseract as the initial OCR engine; no multiple OCR providers in the MVP |
+| Specs | 00 Q3; 01 dependency table, **ADR-22**; 06 M2 scope |
+| ADR | **ADR-22** (new) |
+| Acceptance criteria | **M2-AC11** (install checked, typed `ocr_unavailable`), M2-AC2, M2-AC6 |
+| **Chosen** | One `ocr_page()` function, no interface; `TESSERACT_CMD`; version recorded; environment finding: Tesseract **not installed** |
+
+### D7 — Q18: `en_core_web_sm` first, benchmark against `en_core_web_lg`
+| Item | Mapping |
+|------|---------|
+| **Asked** | Start with `en_core_web_sm`; benchmark against `en_core_web_lg` on the synthetic PHI evaluation corpus; select by measured detection quality and resource usage |
+| Specs | 00 Q18; 01 ADR-04, dependency table; 06 M3 scope; 07 §4 "spaCy model comparison"; 02 R-31, R-38 |
+| ADR | ADR-04 (revised v0.4) |
+| Acceptance criteria | **M3-AC10** (benchmark report incl. load time, per-page time, peak memory; selection by rule) |
+| **Chosen** | The selection rule (recall gating → lower over-redaction → smaller/faster; reject a model that exceeds worker limits) — **please confirm** |
+
+### D8 — OCR confidence retained for review/evaluation; not LLM confidence
+| Item | Mapping |
+|------|---------|
+| **Asked** | Retain OCR word confidence for review and evaluation; do not interpret it as LLM confidence |
+| Specs | 05 §2.1 (`ocr` object), V-O1, **ADR-23**; 03 `document_pages.line_ocr_confidence`; 07 §4 "OCR quality vs error"; 08 `stage_finished`; 06 M4-AC11 wording |
+| ADR | **ADR-23** (new) |
+| Acceptance criteria | **M4-AC11** (grep allows only `ocr_`-prefixed names; none in LLM-facing schema/prompt), **M6-AC7** (quality-vs-error), M2-AC2 |
+| **Chosen** | Per-line aggregates (mean/min) rather than per-word storage; UI label "OCR quality (engine measurement)"; V-O1 warns only |
+
+### D9 — Validation severity: critical (stop/reject) vs warning; only defined rules mark uncertain
+| Item | Mapping |
+|------|---------|
+| **Asked** | Do not automatically mark every field uncertain. Critical failures stop or reject processing, warnings flag for review, only explicitly defined rules mark fields uncertain |
+| Specs | **05 §3 intro, §3.1 (classification table), §4**; 04 failure matrix (auto-uncertain removed); 06 M4, M7-AC2 |
+| ADR | **ADR-24** (new) |
+| Acceptance criteria | **M4-AC17** (every rule's severity/effect tested; only V-N3 + date ambiguity set `uncertain`), M7-AC2 |
+| **Chosen** | The split of "critical" into **stop** (V-S1 after retries, V-P1, budget breach) vs **reject** (grounding, value parsing, V-S2, V-R1, V-C1) and which rules are which — **please confirm the classification** |
+
+## 4. Review-round answers and remaining open questions after v0.4
+**Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
+**Still open:** (a) confirm the stop/reject severity classification (05 §3.1); (b) confirm the spaCy selection rule (Q18); (c) Groq free-tier data terms/DPA unread; (d) update CLAUDE.md §6 (not edited by me); (e) start Docker Desktop and install Tesseract before M0/M2; (f) remote repository, if any.
+
+## 5. Decisions I made that you did not state (status after v0.4 — confirm or override)
+Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8 are refined by D3 and D8.
+1. ~~Model choice — OpenRouter + DeepSeek via DeepInfra~~ **superseded (D1): Groq `gpt-oss-20b`, free, conditional on a live spike.**
+2. **Deviation from CLAUDE.md §6** — no provider abstraction (your instruction); I did **not** edit CLAUDE.md.
+3. **Timeout defaults** — 60 s per document, 20 s per OCR page, 1 GB job memory, `ActiveProcessLimit` 3 (C1).
+4. ~~Redaction in the supervisor~~ **superseded (D2): redaction runs in the worker; the supervisor verifies.** Validation still runs in the supervisor.
+5. **Concurrency = 1** in the MVP; one worker process per document, no pool.
+6. **en-US locale rule** and treating `N/A`/`--` as qualitative values, `≤`→`<=` mapping (C4).
+7. **Date policy:** no numeric-date default; document-level format evidence may resolve an order and is recorded (`document_evidence`); partial/two-digit-year dates are `uncertain` (§2.3, Q22).
+8. **OCR word confidence kept** (engine measurement) — **confirmed by D8**; LLM/detector confidence stays removed.
+9. The `eval/`-only baseline heuristic for the NeMo "hooks only" arm (C5).
+10. The `HeaderDate` field names and storing the printed date text (`raw`) (C6).
+11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
+
+## 6. Version-metadata check
+All spec files carry `Status: Draft · Spec version: v0.4` (05 additionally `schema_version` 1.1; 08 `trace schema version` 1).
+Remaining textual mentions of "v0.2" are history annotations of when something was introduced or revised.
+README header and change log read v0.4; all specs remain **Draft**. `CLAUDE.md` has no version metadata and is unchanged.
