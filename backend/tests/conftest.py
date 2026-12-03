@@ -34,6 +34,26 @@ def test_engine(test_db_url: str) -> Engine:
     return engine
 
 
+class InertSupervisor:
+    """Stands in for the supervisor thread so entering `TestClient(app)` never polls a real database."""
+
+    def is_running(self) -> bool:
+        return False
+
+    def stop(self) -> bool:
+        return True
+
+
+@pytest.fixture(autouse=True)
+def no_supervisor_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app lifespan starts the supervisor thread; tests get an inert one unless they install a real one.
+
+    Without this, `with TestClient(app)` in an unrelated test would start a thread polling whatever DB the settings
+    point at (possibly the dev database) and claim its queued runs.
+    """
+    monkeypatch.setattr("app.main.start_supervisor", lambda settings: InertSupervisor())
+
+
 @pytest.fixture
 def api_env(test_engine: Engine, test_db_url: str, tmp_path: Path) -> Iterator[ApiEnv]:
     """The real app on a migrated, emptied `healthcare_test` DB, storing files under `tmp_path`."""

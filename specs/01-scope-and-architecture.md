@@ -319,7 +319,7 @@ successful result and verified it; every failure path fails closed.**
 | Child-process restriction | `ActiveProcessLimit` = 3 (worker + OCR child + one spare; tuned in M2); **no breakaway** flag set so children cannot leave the job | a hostile parser cannot fork-bomb; creating more processes fails with `OSError` (winerror 1816) | T3, T3b |
 | Memory | **job-wide** `JobMemoryLimit` = **1 GB**, config, not per-process | one shared cap across worker **and** the OCR child; now also covers the spaCy model and Presidio | T4, T5 |
 | Unhandled exceptions | `DIE_ON_UNHANDLED_EXCEPTION` | no error dialog can hold the worker alive | set in probe |
-| Wall clock | supervisor deadline **60 s per document** (parse + OCR + redaction + residual scan + model load), **20 s per OCR page** (`pytesseract timeout=`, `OMP_THREAD_LIMIT=1`) | hard guarantee + fast-fail layer | T7 |
+| Wall clock | supervisor deadline **120 s per document** (parse + OCR + redaction + residual scan + model load; raised from the initial 60 s after the M2-AC10 measurements, D16 in 09; M3 re-checks it with redaction and model load added), **20 s per OCR page** (`pytesseract timeout=`, `OMP_THREAD_LIMIT=1`) | hard guarantee + fast-fail layer | T7 |
 
 These numbers are **starting points, not conclusions.** The probe proved the *mechanism* (kill, cap, restriction), not that 60 s /
 20 s / 1 GB suit real workloads. M2 measures parsing/OCR on a range of synthetic PDFs and images; M3 measures spaCy model

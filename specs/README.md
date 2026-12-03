@@ -1,6 +1,6 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.8 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 onward has not started.**
+**Status of this folder: DRAFT v0.10 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 implemented and automated checks green, awaiting your manual walk-through (you will do it later; extraction deadline now 120 s, D16); M3 onward has not started.**
 
 **Parked until after M2 (discuss before M3):** dashboard shell / UI polish, and cloud free-tier storage trade-offs. See the "Decision gate after M2" block in [06](06-milestones.md); nothing is specified yet.
 
@@ -28,6 +28,15 @@ Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object pr
 Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
 
 ## Change log
+
+**v0.10, M2 as built (D16 in [09](09-change-traceability.md))**
+- **06 M2:** "As built" block: delivered parts, automated evidence, measured limits, choices made where the spec was silent, findings. Tesseract installed. Limits report: [`docs/experiments/limits-validation.md`](../docs/experiments/limits-validation.md).
+- **Decided by you:** `extraction_deadline_s` raised from 60 s to 120 s (measured, D16). The list of silent choices in D16 is for your review.
+- **Versions:** 06, 09 and this README now `v0.10`; the rest are unchanged.
+
+**v0.9, M2 start — detailed design (D15 in [09](09-change-traceability.md))**
+- **03:** `processing_runs.extraction_summary` (jsonb, metadata only, never text). **06 M2:** new "M2 detailed design" block: supervisor thread and claiming, worker result contract (no text field), settings and initial defaults, trace stage event, `GET /runs/{id}` and `/events`, dashboard polling and detail. Choices for you to review are listed in D15.
+- **Versions:** 03, 06, 09 and this README now `v0.9`; the other files are unchanged.
 
 **v0.8, M1 steps 5–6 as built (D13 in [09](09-change-traceability.md))**
 - **06 M1:** new "As built in steps 5–6" block: request-logging middleware (one allowlisted JSON line per request, route template `{document_id}`), safe-logger changes (`path` removed from the allowed fields, `uvicorn.access` disabled), the dashboard upload form and document list (AC7), and the open limits (flaky AC10 test, non-JSON 500).

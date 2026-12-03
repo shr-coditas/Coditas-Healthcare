@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     max_image_pixels: int = 25_000_000
     intake_deadline_s: float = 10.0
     intake_memory_cap_mb: int = 512
+    # Text-extraction limits (specs/06 "M2 detailed design"). The deadline was raised from the initial 60 s to 120 s
+    # after M2-AC10 measured 15-page scans at 44 to 75 s (docs/experiments/limits-validation.md, D16).
+    extraction_deadline_s: float = 120.0
+    extraction_memory_cap_mb: int = 1024
+    ocr_page_timeout_s: float = 20.0
+    render_dpi: int = 300
+    max_render_pixels: int = 25_000_000
+    sparse_text_min_chars: int = 30
+    tesseract_cmd: str = ""  # env TESSERACT_CMD; empty = look on PATH
+    # Supervisor (specs/01 §2.1): how often it looks for a queued run, and which function the worker process runs.
+    supervisor_poll_interval_s: float = 1.0
+    worker_target: str = "app.worker.extract:extract_document"
     # Where originals live (specs/01 ADR-06): outside `frontend/` and any served path, gitignored.
     storage_dir: Path = PROJECT_ROOT / "storage"
 

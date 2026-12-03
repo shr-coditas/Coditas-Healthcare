@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.8. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.10. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -210,6 +210,26 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | Acceptance criteria | none |
 | **Chosen** | Recorded as a gate before M3, not as a milestone. M2 is told to keep original access behind `settings.originals_dir` / `storage_key` and to build its dashboard parts as separate components. The cloud free-tier facts are from web searches on 2026-12-03 and are to be rechecked |
 
+### D15 (v0.9) — M2 detailed design and where the extraction metadata is stored
+| Item | Mapping |
+|------|---------|
+| **Asked** | "yes, push the 4 commits and then start M2, complete M2, use subagents if you require … if you want to clarify anything then let me know". Clarified with you: the worker's metadata (page count, method per page, OCR mean) has no home in 03 before M3, so it goes in a **new nullable jsonb column `processing_runs.extraction_summary`** (your choice); Tesseract installed by me via winget on your approval |
+| Specs | **03** `processing_runs.extraction_summary`; **06** "M2 detailed design" block (supervisor, worker contract, settings, trace, API, dashboard); README |
+| ADR | none new; ADR-03, ADR-19, ADR-22, ADR-23 apply unchanged |
+| Acceptance criteria | none changed; M2-AC1–AC11 now have a concrete contract to be built against |
+| **Chosen** | Not specified before and decided by me, please review: the closed set of run error codes for M2 (adds `extraction_failed`); worker result and page warning codes; the setting names and initial defaults (`render_dpi` 300, `max_render_pixels` 25 MP, `sparse_text_min_chars` 30; the rest are the existing 60 s / 20 s / 1 GB); supervisor as a lifespan-started daemon thread claiming with `FOR UPDATE SKIP LOCKED`; the run ends `completed` with `current_stage=done` in M2 (M3 onwards extends the pipeline); the document object gains `run_id` and `current_stage`; the dashboard polls every 2 s only while a run is queued or running |
+
+### D16 (v0.10) — M2 as built, limits measured
+| Item | Mapping |
+|------|---------|
+| **Asked** | "complete M2, use subagents if you require"; later "yes trim the scope" (QA measurements cut to the essentials) |
+| Specs | **06** "As built (v0.10, D16)" block and the Tesseract dependency line; README. 03 is unchanged (its `config_snapshot` row already lists limits and Tesseract versions) |
+| ADR | none new |
+| Acceptance criteria | none changed. M2-AC1 to AC11 have automated evidence (06). AC10 report: `docs/experiments/limits-validation.md` (reduced scope: no 600 dpi accuracy work, no JPEG/PNG variants beyond reference rows) |
+| **Chosen** | Where the spec was silent, decided by the build agents and me; **please review:** OCR page timeout → `extraction_failed` (no distinct code); "very low resolution" = under 100 effective dpi; `render_dpi` is a ceiling; page timeout applies per Tesseract call; `/runs/{id}/events` is a bare array; `config_snapshot` keys `extraction_limits`, `trace_schema_version`, `versions.tesseract`; blank-page detection before OCR; stage log outcome in the message text (no change to the safe logger's field list) |
+| **Decided by you (2026-12-03)** | `extraction_deadline_s` **60 s → 120 s** (the D3 value is changed with the measurement recorded, as D3 allows): clean 15-page scan 44 s, mildly noisy 64 to 75 s, about 105 s under full CPU load, so 60 s contradicted the allowed 15-page scans. (You first said keep 60 s, then asked for 120 s.) Code default and one test assertion updated; not yet re-run |
+| Not changed | 03 schema beyond D15; the `core/logging.py` allowed-field list (adding `seq`, `event_type`, `name`, `outcome` per 08 §6 is a small change I would do only with your approval) |
+
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
 **Confirmed in the next round:** severity split in 05 §3.1 (stop: V-S1 after retries, V-P1, budget/limit breach; reject: V-G1/G2/G3/G5, V-N1/N2/N4, V-S2, V-R1, V-C1; warnings stay warnings; only V-N3 and date ambiguity mark fields uncertain); **spaCy model: use `en_core_web_sm`**; CLAUDE.md §3/§6 updated to remove the provider-abstraction requirement (one direct Groq integration, no base class/registry/switch); remote: you will add it later.
@@ -230,6 +250,10 @@ Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8
 11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
 
 ## 6. Version-metadata check
+**v0.10 (D16):** 06, 09 and the README carry `Spec version: v0.10`; the rest are unchanged (03 stays v0.9, 01 v0.8).
+
+**v0.9 (D15):** 03, 06, 09 and the README carry `Spec version: v0.9`; the rest are unchanged.
+
 **v0.8 (D13):** 01, 03, 06, 09 and the README carry `Spec version: v0.8`; the rest are unchanged.
 
 **v0.7 (D12):** 01, 03, 06, 09 and the README carry `Spec version: v0.7`; the rest are unchanged.

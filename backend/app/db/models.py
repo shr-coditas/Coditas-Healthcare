@@ -1,4 +1,4 @@
-"""SQLAlchemy models for the M1 tables (specs/03 §3). The migration is the schema's source of truth."""
+"""SQLAlchemy models for the M1 and M2 tables (specs/03 §3). The migration is the schema's source of truth."""
 
 import uuid
 from datetime import datetime
@@ -31,7 +31,7 @@ class Document(Base):
 
 
 class ProcessingRun(Base):
-    """One attempt to process a document. M1 only ever creates `queued` runs."""
+    """One attempt to process a document. M1 creates `queued` runs; the M2 supervisor advances them."""
 
     __tablename__ = "processing_runs"
 
@@ -42,6 +42,7 @@ class ProcessingRun(Base):
     status: Mapped[str] = mapped_column(Text)
     current_stage: Mapped[str | None] = mapped_column(Text)
     error_code: Mapped[str | None] = mapped_column(Text)
+    extraction_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     config_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -58,5 +59,26 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(Text)
     target_type: Mapped[str | None] = mapped_column(Text)
     target_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class AgentEvent(Base):
+    """One trace step (specs/08). Append-only; `detail` is validated by the per-type event model before insert."""
+
+    __tablename__ = "agent_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("processing_runs.id", ondelete="RESTRICT"))
+    seq: Mapped[int] = mapped_column(Integer)
+    parent_seq: Mapped[int | None] = mapped_column(Integer)
+    event_type: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(Text)
+    attempt: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

@@ -1,6 +1,6 @@
 ﻿# 03 — Database Design (PostgreSQL)
 
-Status: Draft · Spec version: v0.8 (v0.8: no change beyond the version; v0.7: audit_log detail/target values as built, D12 in 09; v0.6: `documents.label` is generated only). Tables are introduced **per milestone** via Alembic migrations — not all at once.
+Status: Draft · Spec version: v0.9 (v0.9: processing_runs.extraction_summary, D15 in 09; v0.8: no change beyond the version; v0.7: audit_log detail/target values as built, D12 in 09; v0.6: `documents.label` is generated only). Tables are introduced **per milestone** via Alembic migrations — not all at once.
 
 **v0.5 (schema simplification, D10 in 09):** 9 tables / ~75 columns → **7 tables / 55 columns**. `document_pages` and
 `redaction_records` merged into `redactions` (one row per run, pages as jsonb, no character offsets);
@@ -57,6 +57,7 @@ only as an `audit_log` row (`document_rejected`, reason code in `detail`) — M1
 | status | text NOT NULL CHECK in (queued, running, completed, failed, blocked) | `blocked` = fail-closed on PHI risk. "Awaiting review" is not a status: it is `completed` + a result with no review (ADR-13) |
 | current_stage | text NULL | intake, text_extraction, header_dates, redaction, gate, verification, llm_extraction, validation, persist, done — the stages up to `gate` execute in the worker (01 §2.1) |
 | error_code | text NULL | readable machine code only (`extraction_timeout`, `worker_crashed`, `worker_memory_exceeded`, `worker_isolation_unavailable`, `worker_protocol_error`, `redaction_failed`, `phi_gate_blocked`, `redaction_verification_failed`, `invalid_output`, `budget_exceeded`, `provider_rate_limited`, `interrupted`, …) — no free text; every code in the worker/redaction group means **zero LLM requests were made** |
+| extraction_summary | jsonb NULL | **(M2, v0.9)** metadata about the text-extraction stage, **never text**: `{"page_count", "pages": [{page_no, text_source (pdf_text\|ocr), ocr_confidence (0-100\|null), line_count, word_count, rotation_corrected (0\|90\|180\|270), warnings: [code], duration_ms}], "warnings": [code], "ocr": {"engine","version"}\|null}`; validated by a Pydantic model (`extra=forbid`) before it is stored; null until the stage succeeds. In M3 the per-page view is derived from `redactions.pages`, and this column stays as the stage's measurement record |
 | config_snapshot | jsonb NOT NULL | pipeline version (git sha), trace schema version, provider, model, prompt version, limits, Presidio/spaCy/Tesseract versions, guardrail engine — **no secrets** |
 | started_at / finished_at | timestamptz NULL | |
 | created_at | timestamptz NOT NULL | |

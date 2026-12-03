@@ -27,6 +27,8 @@ class DocumentView:
     status: str | None
     error_code: str | None
     duplicate_of: uuid.UUID | None
+    run_id: uuid.UUID | None
+    current_stage: str | None
 
 
 @dataclass(frozen=True)
@@ -43,9 +45,15 @@ class NewDocument:
 
 
 def view_statement() -> Select[Any]:
-    """Document + its latest run's status/error + the earliest document with the same hash (for `duplicate_of`)."""
+    """Document + its latest run's id/status/stage/error + the earliest same-hash document (`duplicate_of`)."""
     latest_run = (
-        select(ProcessingRun.document_id, ProcessingRun.status, ProcessingRun.error_code)
+        select(
+            ProcessingRun.document_id,
+            ProcessingRun.id,
+            ProcessingRun.status,
+            ProcessingRun.current_stage,
+            ProcessingRun.error_code,
+        )
         .distinct(ProcessingRun.document_id)
         .order_by(ProcessingRun.document_id, ProcessingRun.created_at.desc(), ProcessingRun.id.desc())
         .subquery()
@@ -58,14 +66,14 @@ def view_statement() -> Select[Any]:
         .limit(1)
         .scalar_subquery()
     )
-    return select(Document, latest_run.c.status, latest_run.c.error_code, earliest).outerjoin(
-        latest_run, latest_run.c.document_id == Document.id
-    )
+    return select(
+        Document, latest_run.c.status, latest_run.c.error_code, earliest, latest_run.c.id, latest_run.c.current_stage
+    ).outerjoin(latest_run, latest_run.c.document_id == Document.id)
 
 
 def to_view(row: Any) -> DocumentView:
     """Turn one `view_statement` row into a `DocumentView`; `duplicate_of` is None for the earliest copy itself."""
-    document, status, error_code, earliest_id = row
+    document, status, error_code, earliest_id, run_id, current_stage = row
     return DocumentView(
         id=document.id,
         label=document.label,
@@ -76,6 +84,8 @@ def to_view(row: Any) -> DocumentView:
         status=status,
         error_code=error_code,
         duplicate_of=None if earliest_id == document.id else earliest_id,
+        run_id=run_id,
+        current_stage=current_stage,
     )
 
 

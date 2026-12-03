@@ -40,6 +40,8 @@ class DocumentOut(BaseModel):
     status: str | None
     error_code: str | None
     duplicate_of: uuid.UUID | None
+    run_id: uuid.UUID | None  # the latest run (M2)
+    current_stage: str | None  # the latest run's stage (M2)
 
 
 class DocumentList(BaseModel):

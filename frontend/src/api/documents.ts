@@ -1,4 +1,8 @@
-/** Document as returned by the backend (M1). No filename, hash or storage key is ever part of it. */
+/**
+ * Document as returned by the backend (M1, extended in M2). No filename, hash or storage key is ever part of it.
+ * `status`, `error_code`, `run_id` and `current_stage` all come from the document's latest run.
+ * `status` is `queued | running | completed | failed` (later also `blocked`).
+ */
 export interface DocumentInfo {
   id: string;
   label: string;
@@ -9,6 +13,8 @@ export interface DocumentInfo {
   status: string;
   error_code: string | null;
   duplicate_of: string | null;
+  run_id: string | null;
+  current_stage: string | null;
 }
 
 /**
@@ -28,7 +34,7 @@ export class UploadError extends Error {
   }
 }
 
-async function readErrorCode(response: Response): Promise<string | null> {
+export async function readErrorCode(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.json();
     if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {

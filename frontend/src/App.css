@@ -50,3 +50,70 @@ td > .badge:only-child {
 .badge.duplicate {
   background: #fff3e0;
 }
+
+/* M2: run status badges, run detail */
+.status .badge {
+  margin-left: 0;
+}
+.badge.status-queued {
+  background: #eceff1;
+}
+.badge.status-running {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+.badge.status-completed {
+  background: #e8f5e9;
+  color: #1a7f37;
+}
+.badge.status-failed {
+  background: #ffebee;
+  color: #c62828;
+}
+.badge.warning {
+  background: #fff8e1;
+  margin: 0 4px 2px 0;
+}
+.status-stage {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  color: #444;
+}
+.status-failure {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.85rem;
+}
+.status-explanation {
+  display: block;
+  color: #555;
+}
+.detail-row > td {
+  background: #fafafa;
+}
+.run-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 16px;
+  margin: 8px 0;
+}
+.run-facts dt {
+  font-weight: 600;
+}
+.run-facts dd {
+  margin: 0;
+}
+.run-failure {
+  color: #c62828;
+}
+.page-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.page-table th,
+.page-table td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid #e0e0e0;
+}

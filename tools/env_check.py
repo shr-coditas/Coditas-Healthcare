@@ -9,6 +9,9 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+
+PROJECT_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
@@ -61,9 +64,22 @@ def check_compose(run: Runner) -> CheckResult:
                        "Update Docker Desktop (Compose v2 is bundled)")
 
 
-def tesseract_command() -> str:
-    """TESSERACT_CMD if set, else `tesseract` from PATH."""
-    return os.environ.get("TESSERACT_CMD") or "tesseract"
+def dotenv_value(name: str, env_file: Path) -> str | None:
+    """The value of `NAME=value` in a project `.env` file (no quotes handling beyond stripping), or None."""
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        key, separator, value = line.partition("=")
+        if separator and key.strip() == name and value.strip():
+            return value.strip().strip("\"'")
+    return None
+
+
+def tesseract_command(env_file: Path = PROJECT_ENV_FILE) -> str:
+    """TESSERACT_CMD from the environment, else from the project `.env` (as the backend reads it), else PATH."""
+    return os.environ.get("TESSERACT_CMD") or dotenv_value("TESSERACT_CMD", env_file) or "tesseract"
 
 
 def check_tesseract(run: Runner) -> CheckResult:
