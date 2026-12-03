@@ -1,6 +1,6 @@
 # 01 — MVP Scope and Architecture
 
-Status: Draft · Spec version: v0.7 (v0.7: M1 step 4 as built, D12 in 09; v0.6: PyMuPDF pinned to 1.27.2 line, M1 intake rules in 06 — D11 in 09; v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
+Status: Draft · Spec version: v0.8 (v0.8: M1 steps 5-6 as built, D13 in 09; v0.7: M1 step 4 as built, D12 in 09; v0.6: PyMuPDF pinned to 1.27.2 line, M1 intake rules in 06 — D11 in 09; v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
 
 ## 1. MVP scope (proposed)
 

@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.7. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.8. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -192,6 +192,24 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | Acceptance criteria | none changed; M1-AC1, AC3–AC6 and the route-level AC9 items are now implemented at API level |
 | **Chosen** | No `file` part or non-multipart body gives `422 empty_file` (the test plan said "422 from FastAPI"; no new code added). 503 audit detail key `worker_code`. Audit-write failure on a rejection gives `500 internal_error` (fail closed). Actor `local-user`, `target_type` `document`. `config_snapshot` = git sha + the five limits. `storage_dir` setting. `python-multipart >= 0.0.34`. Malformed id gives 404, not 422. Missing original on disk gives 500 without an audit row. Known gap: no catch-all JSON 500 handler |
 
+### D13 (v0.8) — M1 steps 5–6 as built
+| Item | Mapping |
+|------|---------|
+| **Asked** | "start with step 6 next without committing", then "do the step 7" (steps 5 and 6 were delegated per the M1 order of work; no requirement changed) |
+| Specs | **06** new "As built in steps 5–6" block; versions only in 01 and 03 |
+| ADR | none new |
+| Acceptance criteria | none changed; M1-AC7 (dashboard) is implemented and tested at component level, the middleware allowlist test closes the M0 follow-up "uvicorn access log is fully redacted" |
+| **Chosen** | Not requested, introduced by the implementation and to be confirmed: `uvicorn.access` disabled; `path` removed from the safe logger's allowed fields; per-field sanitisers for `method` and `route`; "request failed" logs the route template; route template named `{document_id}`; no `user-event` or drag-drop dependency (native events); `afterEach(cleanup)` added to the frontend test setup. **Then, on your instruction ("Fix it"):** the flaky AC10 test was diagnosed and fixed in the test support only (cause and evidence in 06, "Flaky AC10 test, diagnosed and fixed") |
+
+### D14 (v0.8) — Two requirements parked until after M2
+| Item | Mapping |
+|------|---------|
+| **Asked** | After manually verifying M1: "the UI doesn't look polished, since we might add new modules, that is not shown in that. Again the storage system. For now it's ok for local filesystem, but it increases memory consumption and we need to look for tradeoff in cloud free tiers for our learning process". Then: "just we can park this and after M2 let's discuss everything … remind me later after M2" and "add that in our specs so that it just reminds me from my specs" |
+| Specs | **06** new "Decision gate after M2" block (reminder and M2 constraints only); **README** pointer. No requirement, AC, schema or ADR changed |
+| ADR | none yet; ADR-06 (originals on the filesystem) will need a revision if storage changes |
+| Acceptance criteria | none |
+| **Chosen** | Recorded as a gate before M3, not as a milestone. M2 is told to keep original access behind `settings.originals_dir` / `storage_key` and to build its dashboard parts as separate components. The cloud free-tier facts are from web searches on 2026-12-03 and are to be rechecked |
+
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
 **Confirmed in the next round:** severity split in 05 §3.1 (stop: V-S1 after retries, V-P1, budget/limit breach; reject: V-G1/G2/G3/G5, V-N1/N2/N4, V-S2, V-R1, V-C1; warnings stay warnings; only V-N3 and date ambiguity mark fields uncertain); **spaCy model: use `en_core_web_sm`**; CLAUDE.md §3/§6 updated to remove the provider-abstraction requirement (one direct Groq integration, no base class/registry/switch); remote: you will add it later.
@@ -212,6 +230,8 @@ Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8
 11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
 
 ## 6. Version-metadata check
+**v0.8 (D13):** 01, 03, 06, 09 and the README carry `Spec version: v0.8`; the rest are unchanged.
+
 **v0.7 (D12):** 01, 03, 06, 09 and the README carry `Spec version: v0.7`; the rest are unchanged.
 
 **v0.5 (D10):** 01, 02, 03, 04, 05, 06, 07, 08 and 09 carry `Spec version: v0.5`; 00 stays v0.4 (unchanged). 05 keeps

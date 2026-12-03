@@ -1,6 +1,8 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.7 — M0 (foundations) is implemented; M1 spec approved 2026-12-03, M1 steps 1–4 of 7 implemented; M2 onward has not started.**
+**Status of this folder: DRAFT v0.8 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 onward has not started.**
+
+**Parked until after M2 (discuss before M3):** dashboard shell / UI polish, and cloud free-tier storage trade-offs. See the "Decision gate after M2" block in [06](06-milestones.md); nothing is specified yet.
 
 These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
 fixed first (with your approval), then the code.
@@ -26,6 +28,10 @@ Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object pr
 Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
 
 ## Change log
+
+**v0.8, M1 steps 5–6 as built (D13 in [09](09-change-traceability.md))**
+- **06 M1:** new "As built in steps 5–6" block: request-logging middleware (one allowlisted JSON line per request, route template `{document_id}`), safe-logger changes (`path` removed from the allowed fields, `uvicorn.access` disabled), the dashboard upload form and document list (AC7), and the open limits (flaky AC10 test, non-JSON 500).
+- **Versions:** 01, 03, 06, 09 and this README now `v0.8`; 00 stays v0.4; 02, 04, 05, 07, 08 stay v0.5 (unchanged).
 
 **v0.7, M1 step 4 as built (D12 in [09](09-change-traceability.md))**
 - **06 M1:** `empty_file` also covers a missing `file` part or non-multipart body; the 503 audit detail carries `worker_code`; new "As built in step 4" block (streaming receiver, atomic order, response shapes, audit values, `config_snapshot`, `storage_dir`, `python-multipart >= 0.0.34`, known gap: no catch-all JSON 500). **03** audit values; **01** ADR-06 as built.
