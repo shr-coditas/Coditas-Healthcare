@@ -1,8 +1,8 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.10 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 implemented and automated checks green, awaiting your manual walk-through (you will do it later; extraction deadline now 120 s, D16); M3 onward has not started.**
+**Status of this folder: DRAFT v0.11 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 implemented and automated checks green, awaiting your manual walk-through (you will do it later; extraction deadline now 120 s, D16); M2b (dashboard shell and document detail) is specified and waits for your approval to build (D17); M3 onward has not started.**
 
-**Parked until after M2 (discuss before M3):** dashboard shell / UI polish, and cloud free-tier storage trade-offs. See the "Decision gate after M2" block in [06](06-milestones.md); nothing is specified yet.
+**Before M3:** the dashboard shell is now specified as **M2b** (see [06](06-milestones.md)); the cloud free-tier storage discussion stays **parked** until M2b is done ("Decision gate after M2" block in 06; nothing about storage is specified yet).
 
 These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
 fixed first (with your approval), then the code.
@@ -28,6 +28,11 @@ Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object pr
 Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
 
 ## Change log
+
+**v0.11, M2b dashboard shell specified (D17 in [09](09-change-traceability.md))**
+- **06:** new "M2b — Dashboard Shell and Document Detail" section (scope, AC1 to AC9, design notes, PHI note), based on your reference mock-up; sidebar option A (Overview, Documents, six disabled "Coming in Mx" items); `react-router` as the only new dependency; the document preview loads the original only after a click, through the existing audited endpoint (no backend change). M1-AC6 annotated; the "Decision gate after M2" text updated (UI is item 1, storage stays parked).
+- **Choices for you to review** are listed in D17 (click-to-load preview, ring thresholds, removal of the inline run-details row, and others).
+- **Versions:** 06, 09 and this README now `v0.11`; the rest are unchanged.
 
 **v0.10, M2 as built (D16 in [09](09-change-traceability.md))**
 - **06 M2:** "As built" block: delivered parts, automated evidence, measured limits, choices made where the spec was silent, findings. Tesseract installed. Limits report: [`docs/experiments/limits-validation.md`](../docs/experiments/limits-validation.md).

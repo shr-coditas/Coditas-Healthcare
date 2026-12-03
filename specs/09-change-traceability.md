@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.10. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.11. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -230,6 +230,16 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | **Decided by you (2026-12-03)** | `extraction_deadline_s` **60 s → 120 s** (the D3 value is changed with the measurement recorded, as D3 allows): clean 15-page scan 44 s, mildly noisy 64 to 75 s, about 105 s under full CPU load, so 60 s contradicted the allowed 15-page scans. (You first said keep 60 s, then asked for 120 s.) Code default and one test assertion updated; not yet re-run |
 | Not changed | 03 schema beyond D15; the `core/logging.py` allowed-field list (adding `seq`, `event_type`, `name`, `outcome` per 08 §6 is a small change I would do only with your approval) |
 
+### D17 (v0.11) — Dashboard shell and document detail (M2b), specified before M3
+| Item | Mapping |
+|------|---------|
+| **Asked** | "yes for the dashboard ui refer this [mock-up image] — first do the ui then will think about the storage"; then, on the sidebar: "option A, write the spec". Earlier answers: inline audited preview, `react-router`, commit M2 first (done: `0b88e8a`, local, not pushed) |
+| Specs | **06** new section "M2b — Dashboard Shell and Document Detail" (scope, M2b-AC1 to AC9, design notes, PHI note), the gate text now points to it, M1-AC6 and the diagram annotated; README; `docs/progress.md` row. 01, 03, 05, 08 unchanged |
+| ADR | none new. ADR-06 (originals on the filesystem) untouched; the storage discussion stays parked (item 2 of the gate) |
+| Acceptance criteria | **M2b-AC1 to AC9** (new). M1-AC6 gains a note only: the endpoint is unchanged, the UI may now call it after an explicit click |
+| **Chosen** | Decided by me where you did not say, **please review:** (1) the preview is **click-to-load** ("Show original"), not shown at once as in the mock-up, so every audited view is deliberate and reloads or polling never write audit rows; (2) it uses the existing endpoint through `fetch` + object URL, so **no backend change** (and one click is one audit row); (3) OCR-card caption thresholds High ≥ 85, Medium 70 to < 85, Low < 70, and the mean is unweighted over OCR pages; (4) "Processing time" is `finished_at - started_at`; (5) no Download button and no Settings page; (6) the M2 inline "Show run details" row is removed, replaced by the detail page; (7) status pill text "System operational"; (8) the brand footer "Powered by Healthcare AI Platform" and the generic name "Clinical Documentation" from the mock-up are not used (project name and the synthetic/not-HIPAA notice stay); (9) light theme only, supported from 1024 px; (10) the sidebar milestone tags (Redaction M3, Extraction M4, Agent trace M5, Evaluation M6, Review M7, History M7) follow the current plan and will move if it does |
+| Not changed | Backend, schema, API, the storage decision, the order of M3 onward |
+
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
 **Confirmed in the next round:** severity split in 05 §3.1 (stop: V-S1 after retries, V-P1, budget/limit breach; reject: V-G1/G2/G3/G5, V-N1/N2/N4, V-S2, V-R1, V-C1; warnings stay warnings; only V-N3 and date ambiguity mark fields uncertain); **spaCy model: use `en_core_web_sm`**; CLAUDE.md §3/§6 updated to remove the provider-abstraction requirement (one direct Groq integration, no base class/registry/switch); remote: you will add it later.
@@ -250,6 +260,8 @@ Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8
 11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
 
 ## 6. Version-metadata check
+**v0.11 (D17):** 06, 09 and the README carry `Spec version: v0.11`; the rest are unchanged (03 stays v0.9, 01 v0.8).
+
 **v0.10 (D16):** 06, 09 and the README carry `Spec version: v0.10`; the rest are unchanged (03 stays v0.9, 01 v0.8).
 
 **v0.9 (D15):** 03, 06, 09 and the README carry `Spec version: v0.9`; the rest are unchanged.
