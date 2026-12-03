@@ -20,9 +20,22 @@ from types import TracebackType
 from typing import Any, TextIO
 
 SAFE_EXTRA_KEYS = frozenset(
-    {"run_id", "document_id", "stage", "duration_ms", "error_code", "count", "status_code", "attempt", "method", "path"}
+    {
+        "run_id",
+        "document_id",
+        "stage",
+        "duration_ms",
+        "error_code",
+        "count",
+        "status_code",
+        "attempt",
+        "method",
+        "route",
+    }
 )
 CODE_PATTERN = re.compile(r"^[a-z0-9_.:/-]{1,64}$")
+METHOD_PATTERN = re.compile(r"^[A-Z]{3,7}$")  # an HTTP method: upper-case letters only
+ROUTE_PATTERN = re.compile(r"^[a-z0-9_.:/{}-]{1,64}$")  # a route template such as /documents/{document_id}
 REDACTED = "[redacted]"
 
 ExcInfo = tuple[type[BaseException], BaseException, TracebackType | None]
@@ -46,6 +59,22 @@ def safe_code(value: Any) -> Any:
     return safe_scalar(value)
 
 
+def safe_pattern(value: Any, pattern: re.Pattern[str]) -> Any:
+    """Allow a string only if it fully matches `pattern`; anything else is handled like `safe_code`."""
+    if isinstance(value, str):
+        return value if pattern.match(value) else REDACTED
+    return safe_scalar(value)
+
+
+def safe_extra(key: str, value: Any) -> Any:
+    """Sanitise one allowlisted extra: methods and route templates get their own pattern, the rest are codes."""
+    if key == "method":
+        return safe_pattern(value, METHOD_PATTERN)
+    if key == "route":
+        return safe_pattern(value, ROUTE_PATTERN)
+    return safe_code(value)
+
+
 def render_message(record: logging.LogRecord) -> str:
     """Render the message template with sanitised positional arguments."""
     template = str(record.msg)
@@ -60,7 +89,7 @@ def render_message(record: logging.LogRecord) -> str:
 
 def safe_extras(record: logging.LogRecord) -> dict[str, Any]:
     """Collect allowlisted `extra` fields with sanitised values."""
-    return {key: safe_code(record.__dict__[key]) for key in SAFE_EXTRA_KEYS if key in record.__dict__}
+    return {key: safe_extra(key, record.__dict__[key]) for key in SAFE_EXTRA_KEYS if key in record.__dict__}
 
 
 def format_exception_safely(exc_info: ExcInfo) -> dict[str, Any]:
@@ -87,12 +116,15 @@ class SafeJsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None:
-    """Install the safe handler (stdout by default) on the root logger and route uvicorn logs through it."""
+    """Install the safe handler (stdout) on the root logger; uvicorn's logs go through it, except its access log."""
     handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(SafeJsonFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         logging.getLogger(name).handlers = []
         logging.getLogger(name).propagate = True
+    # uvicorn's access line carries the client address, raw path and query string; the request-log middleware
+    # (app.core.request_log) writes the one allowlisted line per request instead.
+    logging.getLogger("uvicorn.access").disabled = True

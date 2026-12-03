@@ -5,6 +5,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.request_log import route_template
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,7 +26,9 @@ def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Map an `AppError` to `{"error": code}` with its status; nothing else is exposed."""
     code = exc.code if isinstance(exc, AppError) else "internal_error"
     status = exc.http_status if isinstance(exc, AppError) else 500
-    logger.warning("request failed", extra={"error_code": code, "status_code": status, "path": request.url.path})
+    logger.warning(
+        "request failed", extra={"error_code": code, "status_code": status, "route": route_template(request.scope)}
+    )
     return JSONResponse(status_code=status, content={"error": code})
 
 
