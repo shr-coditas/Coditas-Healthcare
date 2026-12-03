@@ -15,8 +15,16 @@ MB = 1024 * 1024
 
 
 def sleeper_command(seconds: int = 120) -> list[str]:
-    """A command line for a long-running child process."""
-    return [sys.executable, "-c", f"import time; time.sleep({seconds})"]
+    """A command line for a long-running child process that is exactly ONE process.
+
+    Not `sys.executable`: inside a virtual environment on Windows that is a launcher stub which starts the real
+    interpreter as a second process, so one "child" would use two slots of the job's process limit and the
+    process-limit test would depend on a race between the stub and its child (it failed in most runs). The
+    real interpreter (`sys._base_executable`, the same as `sys.executable` outside a venv) is a single process,
+    like the one child (tesseract.exe) the product limit of 3 is sized for.
+    """
+    interpreter = getattr(sys, "_base_executable", sys.executable)
+    return [interpreter, "-c", f"import time; time.sleep({seconds})"]
 
 
 def record_pid(path: str) -> None:
