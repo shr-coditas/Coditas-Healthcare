@@ -1,6 +1,6 @@
 ﻿# 06 — Implementation Milestones
 
-Status: Draft · Spec version: v0.5 (v0.5: criteria aligned with the simplified schema and trace, D10 in 09). One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
+Status: Draft · Spec version: v0.6 (v0.6: M1 intake rules, codes and limits made exact, D11 in 09; v0.5: criteria aligned with the simplified schema and trace, D10 in 09). One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
 
 Every milestone includes: updated specs, tests named after acceptance criteria (`test_m2_ac3_...`), a dashboard
 walk-through, and a PHI/security note. Dataset (07) grows only with what the milestone needs.
@@ -42,18 +42,26 @@ page count, pixel count, encrypted/JS/embedded-file PDF rejection, image `verify
 **isolated worker** (`run_isolated(fn, deadline, memory_cap)`: spawn process, Windows Job Object, tree-kill, typed
 result; ADR-19), built here and reused by M2; original stored under UUID key;
 `documents` + `processing_runs` (status `queued`) + `audit_log`; dashboard: upload form (drag-drop), document list with
-status and rejection reasons; no filename stored (Q6).
+status and rejection reasons; no filename stored (Q6); `GET /documents/{id}/original` (audited, not used by the UI —
+AC6 needs it to exist); an allowlisted request-logging middleware (method, route template, status, duration — never the
+query string, filename or body; carried over from M0); generated document labels only, no user-typed label (v0.6, P5).
 **Out:** actually processing anything (run stays `queued`).
 **Acceptance criteria**
 - M1-AC1 Valid PDF/JPG/JPEG/PNG accepted → 202, document + queued run + audit row created; original exists on disk,
   SHA-256 recorded.
 - M1-AC2 File with `.pdf` extension but PNG bytes is handled by **detected** type; `.exe`/`.txt`/`.docx` renamed
-  to `.pdf` are rejected `unsupported_type`.
-- M1-AC3 Rejected with typed codes and HTTP 4xx, nothing persisted: > 10 MB, 0 bytes, > 15 pages, > 25 MP image,
-  corrupt/truncated file, encrypted PDF, PDF with JavaScript or embedded files, decompression-bomb image.
+  to `.pdf` are rejected `unsupported_type`. A PDF must have `%PDF-` at **byte zero** (a deliberate compatibility
+  restriction, see "M1 intake rules").
+- M1-AC3 Rejected with the typed codes and HTTP statuses of "M1 intake rules" below, nothing persisted: > 10 MiB,
+  0 bytes, > 15 pages, image over 25 MP (including a tiny file whose header claims huge dimensions), corrupt, truncated,
+  repaired or structurally damaged PDF (exact detection signals below), corrupt or truncated image, multi-frame image,
+  encrypted PDF, PDF with JavaScript or embedded files. The damage-detection fixtures are a regression set: the test
+  fails if a PyMuPDF/Pillow upgrade stops one of its signals from firing.
 - M1-AC4 Client filename never appears in DB, logs, or storage path; path-traversal filenames (`../../x.pdf`) are inert.
 - M1-AC5 Duplicate SHA-256 accepted with a `duplicate_of` hint (Q12).
-- M1-AC6 Original file is not reachable via any unauthenticated static route; only the audited endpoint (not used by UI).
+- M1-AC6 Original file is not reachable via any unauthenticated static route; only `GET /documents/{id}/original`, which
+  writes an `original_accessed` audit row and answers `Content-Disposition: attachment` named after the generated label
+  (never a client filename); the UI does not use it.
 - M1-AC7 Dashboard lists accepted uploads with their status and no PHI; a rejected upload shows its reason code
   **on the upload form only** (no list of past rejections, no `documents` row); the rejection is recorded as an
   `audit_log` row (`document_rejected`, reason code in `detail`, no target).
@@ -61,7 +69,9 @@ status and rejection reasons; no filename stored (Q6).
   → typed `extraction_timeout`, no surviving process; a worker that spawns a child process leaves **no orphan child**
   after kill (the Windows leak case); a memory hog under the cap fails with `worker_memory_exceeded`; a worker crash
   gives `worker_crashed`; worker stderr/stdout never reach logs; the supervisor itself stays responsive throughout.
-- M1-AC9 **Roles are separate (01 §2.1):** while the supervisor is busy with a hung document (killed at its deadline),
+- M1-AC9 **Roles are separate (01 §2.1):** *(v0.6: M1 has no supervisor loop — runs stay `queued` — so "busy" is tested
+  with an upload whose intake open-test hangs; the same criterion is re-run against the real supervisor in M2.)* While the
+  supervisor is busy with a hung document (killed at its deadline),
   `GET /health` and `POST /documents` still answer within 1 s (FastAPI is not blocked); the API route performs no parsing
   beyond the magic-byte sniff and the isolated intake open-test; the processing worker is granted no DB/network (its scrubbed environment has no DB URL, API key or proxy; the worker package imports no DB or HTTP client — asserted by an import-graph test; a test that tries a DB connection with the real URL absent and a socket connect from inside a worker documents what is and is not enforced: **Job Objects do not block sockets**, so network denial is *not* OS-enforced, R-37); concurrency is 1 and a second upload queues.
 - M1-AC10 **Job Object contract (ADR-19):** the worker does nothing before `go`; assignment to the job happens before
@@ -69,11 +79,63 @@ status and rejection reasons; no filename stored (Q6).
   `ActiveProcessLimit` blocks an unexpected extra child while the one allowed OCR child still starts; the worker cannot
   break away from the job; a pipe break without a final result is classified `worker_crashed(exit_code)`, while a normal
   exit after the result is not.
+### M1 intake rules (v0.6, D11 in 09) — exact behaviour behind AC2/AC3
+
+**Limits** (configuration, not constants): `max_upload_bytes` 10 MiB · `max_pdf_pages` 15 · `max_image_pixels` 25 000 000 ·
+`intake_deadline_s` 10 · `intake_memory_cap_mb` 512. At most **one** intake worker runs at a time (a lock), so parallel
+uploads cannot multiply memory; a second upload waits.
+
+**Codes and HTTP status** (body is always `{"error": "<code>"}`; nothing else is returned):
+| Status | Code | When |
+|--------|------|------|
+| 413 | `file_too_large` | the upload exceeds `max_upload_bytes` (counted while streaming; reading stops at the limit) |
+| 415 | `unsupported_type` | detected content is not PDF/JPEG/PNG (including renamed `.exe`/`.txt`/`.docx`), a PDF without `%PDF-` at byte zero, or a multi-frame image |
+| 422 | `empty_file` · `too_many_pages` · `image_too_large` · `corrupt_file` · `encrypted_pdf` · `pdf_active_content` | see the rules below; `pdf_active_content` = JavaScript **or** embedded files |
+| 503 | `intake_unavailable` | the isolated intake worker timed out, crashed, exceeded memory or could not be confined — the server's problem, not the file's. The audit detail carries the worker code (`extraction_timeout`, `worker_crashed`, `worker_memory_exceeded`, `worker_isolation_unavailable`) |
+
+Every rejection (including 503) writes one `audit_log` row `document_rejected` with `{"reason": "<code>"}` and no target;
+no `documents` row, no file, no temporary file remains.
+
+**Type detection.** By magic bytes of the first bytes only: PDF = `%PDF-` at **byte zero**; PNG = 8-byte signature; JPEG =
+`FF D8 FF`. *Deliberate compatibility restriction (P9):* some real-world PDFs carry leading whitespace or junk before
+`%PDF-` and other readers open them; the MVP rejects them as `unsupported_type`. The user can re-save the file. Revisit
+only if real documents hit this. The client's extension and `Content-Type` are ignored.
+
+**PDF damage — exactly how it is detected.** Evidence: three probes on PyMuPDF 1.27.2.3 / MuPDF 1.27.2 (synthetic data,
+2026-12-03). A single check such as `is_repaired` is **not enough**, so the intake open-test applies these signals in
+order; the first one that fires decides the code:
+1. `%PDF-` at byte zero — else `unsupported_type`.
+2. `pymupdf.open(...)` raises (header-only file, garbage after the header, truncated at 60 %) — `corrupt_file`.
+3. `doc.is_pdf` false — `corrupt_file`.
+4. Encrypted — `encrypted_pdf`. Signal: the **trailer has an `/Encrypt` entry** (`doc.xref_get_key(-1, "Encrypt")` is not `null`), plus `needs_pass`/`is_encrypted` as a second line. *Why the trailer:* a PDF protected only by an owner password (restricted editing, opens without a password) is auto-authenticated by MuPDF, so `is_encrypted` is false and `needs_pass` is 0 for it (probe, 2026-12-03); those two flags alone would let it through. Checked *before* any page work so an encrypted file is not misreported as corrupt.
+5. `doc.is_repaired` true (truncated at 30 % and 90 %, tail cut off, broken `startxref`) — `corrupt_file`.
+6. `doc.page_count` < 1 (a missing `/Pages` tree opens "fine" with zero pages and `is_repaired` false) — `corrupt_file`; > `max_pdf_pages` — `too_many_pages`.
+7. Active content: every indirect object is inspected (not only the catalog) for JavaScript (`/JS`, `/JavaScript`, including `/OpenAction`, `/AA` and annotation/widget actions) and for embedded files (`/EmbeddedFile(s)`, `/Filespec`, file-attachment annotations) — `pdf_active_content`.
+8. For **every** page: load it, extract text words and render it at 20 dpi without alpha (corrupt *image data* gives no warning at all until the page is rendered; a corrupt *content stream* warns during text extraction) — any exception is `corrupt_file`.
+9. MuPDF's warning log is cleared before step 2 and read after step 8: **any warning or error text at all is `corrupt_file`** (strict mode). This catches damage that leaves `is_repaired` false (corrupt content stream, corrupt JPEG data inside the PDF). *Trade-off:* a real-world PDF with a harmless warning will be rejected; chosen on purpose for the MVP, safe to relax later only by an explicit, evidence-based allowlist recorded here.
+No signal fires — and the file is **accepted** — for trailing junk after `%%EOF` and for a cleanly re-saved file (probe: no warnings).
+
+*What this does and does not claim.* It claims: "MuPDF reports no problem while opening, loading and rendering every page."
+It does **not** claim the file is intact: damage in objects that this check never loads (for example unreferenced objects) is
+invisible to it, and the warning text belongs to this MuPDF version. Hence PyMuPDF is **pinned to the 1.27.2 line** and the
+fixtures above (one per signal, plus the two accepted cases) form a regression test that fails if an upgrade changes them.
+M2 re-checks the text layer when it extracts text.
+
+**Image bombs — dimension checks alone are not enough.** Layers, in order, all inside the intake worker:
+1. **Header first:** open lazily (no decode), compute `width × height` as a Python integer, reject above `max_image_pixels` — `image_too_large`. This covers both a genuinely huge image and a tiny file that merely *claims* huge dimensions (probe: a 128-byte PNG claiming 50 000 × 50 000).
+2. **Pillow's own guard, tightened:** set `Image.MAX_IMAGE_PIXELS` to the same limit and turn `DecompressionBombWarning` into an error. Pillow only *errors* at twice its limit and merely *warns* between 1× and 2× (probe), so without this the band 25–50 MP would slip through step 1's bookkeeping if it were ever bypassed. Warning and error both map to `image_too_large`.
+3. **Multi-frame images** (animated PNG, multi-picture JPEG) — `unsupported_type`: frames are not bounded by the header check, and later stages read only the first frame, so extra frames would be content nobody looks at.
+4. **`verify()` then a full decode (`load()`)**, only after steps 1–3 pass — `corrupt_file` on failure. Each alone has a gap (tested, `test_m1_ac3_each_pillow_step_catches_what_the_others_miss`): opening reads only the header, so truncation goes unnoticed; `load()` does **not** check PNG chunk checksums (a PNG with a flipped checksum decoded fine); `verify()` catches truncation and bad checksums in a PNG but does nothing for a JPEG, where `load()` is the only check. *(Correction, 2026-12-03: an earlier version of this paragraph said `verify()` misses truncated PNG data. That came from a probe that never actually called `verify()`; the step-3 test showed the opposite.)* A ≤ 25 MP image decodes to at most about 100 MB (8-bit RGBA), within the memory cap.
+5. **What the pixel count does not cover, and what does:** metadata chunk bombs (compressed PNG text chunks) are stopped by Pillow's own text-chunk limits and become `corrupt_file` (probe: a 200 MB-inflating `zTXt` chunk is refused); everything is bounded by the 10 MiB upload cap; a stream that inflates past what the header declares decodes the declared size and ignores the rest (probe); a decoder that runs too long is killed at `intake_deadline_s`; native memory growth is stopped by the 512 MB cap. The last two are the backstop for anything not anticipated — proven by M1-AC8 with stand-in hung and memory-hog workers, **not** by feeding every possible decoder exploit (R-19 stays open).
+*Not checked in M1:* the pixel size of a PDF page when rendered at OCR resolution — a render pixel cap is an M2 concern (M2-AC6).
+
 **Tests:** unit (each validator, with generated malformed fixtures), API (upload matrix incl. negative cases),
 integration (DB + filesystem atomicity: failed DB insert leaves no orphan file), canary (filename/metadata
-canaries absent from DB/logs), frontend (upload component).
+canaries absent from DB/logs), frontend (upload component). Detailed list: `docs/test-plans/m1.md`.
 **Manual:** upload good PDF, renamed .txt, oversized file, encrypted PDF; confirm UI messages.
-**Dependencies:** PyMuPDF, Pillow, python-multipart.
+**Dependencies:** PyMuPDF (pinned `>=1.27.2,<1.28`), Pillow, python-multipart; `psutil` in dev/test only (orphan-process
+checks). *PyMuPDF 2.x was rejected:* it adds numpy, onnxruntime, networkx, pymupdf-layout, pymupdf4llm and others as hard
+requirements, none of which this project needs.
 
 ## M2 — Local Text Extraction (M–L)
 **Goal:** turn accepted files into structured text with layout and OCR quality **inside the worker** — raw text never leaves it and is never persisted.

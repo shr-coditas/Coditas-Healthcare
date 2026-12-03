@@ -1,6 +1,6 @@
 ﻿# 03 — Database Design (PostgreSQL)
 
-Status: Draft · Spec version: v0.5. Tables are introduced **per milestone** via Alembic migrations — not all at once.
+Status: Draft · Spec version: v0.6 (v0.6: `documents.label` is generated only). Tables are introduced **per milestone** via Alembic migrations — not all at once.
 
 **v0.5 (schema simplification, D10 in 09):** 9 tables / ~75 columns → **7 tables / 55 columns**. `document_pages` and
 `redaction_records` merged into `redactions` (one row per run, pages as jsonb, no character offsets);
@@ -38,10 +38,10 @@ audit_log  (independent, append-only; references targets by type+id, no FK)
 | Column | Type | Notes |
 |--------|------|-------|
 | id | uuid PK | |
-| label | text NOT NULL | generated `doc-xxxxxx` or user-typed; **not** the client filename (Q6) |
+| label | text NOT NULL | **generated only**, `doc-` + 6 hex characters (v0.6: a typed label is free text where a patient name could be entered — the reason we do not keep the filename either, Q6); not unique; **not** the client filename |
 | file_type | text NOT NULL CHECK in (pdf, jpeg, png) | from **detected** content (magic bytes), not the client extension; `.jpg` and `.jpeg` both map to `jpeg` |
 | size_bytes | bigint NOT NULL CHECK > 0 | |
-| sha256 | char(64) NOT NULL | index (duplicate detection, **not unique**, Q12) |
+| sha256 | char(64) NOT NULL CHECK `~ '^[0-9a-f]{64}$'` | index (duplicate detection, **not unique**, Q12). v0.6: the CHECK was added during M1 step 1 because `char(64)` silently space-pads short values, which would make a hash miss its duplicate |
 | page_count | int NOT NULL CHECK ≥ 1 | images = 1 |
 | storage_key | text NOT NULL UNIQUE | relative key under `storage/originals/` |
 | created_at | timestamptz NOT NULL | |

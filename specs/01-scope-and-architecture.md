@@ -1,6 +1,6 @@
 # 01 — MVP Scope and Architecture
 
-Status: Draft · Spec version: v0.5 (v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
+Status: Draft · Spec version: v0.6 (v0.6: PyMuPDF pinned to 1.27.2 line, M1 intake rules in 06 — D11 in 09; v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
 
 ## 1. MVP scope (proposed)
 
@@ -113,6 +113,7 @@ Coditas-Healthcare/
       agent/                  # loop, tools, hooks, budgets, prompts/
         llm_client.py         # the ONLY module that talks to the LLM (one provider — Groq, ADR-07); nothing else imports the SDK
       isolation.py            # run_isolated(): spawn worker, Job Object, deadline, kill tree (ADR-19)
+      win_job.py              # ctypes Job Object calls only (v0.6, Windows)
       db/                     # models, session, alembic migrations
       core/                   # config, safe logging, error types
     tests/                    # unit/ integration/ api/ e2e/ ; data/synthetic/
@@ -136,7 +137,7 @@ CLAUDE.md §12 requires explaining each dependency. Nothing is installed until y
 | `httpx` (dev/test, M0) | Required by FastAPI's `TestClient` for API tests; later the candidate HTTP client for the Groq integration (ADR-07). | `requests`: no `TestClient` support. |
 | Pydantic v2 | Schema = contract for LLM output *and* API; produces JSON Schema for the prompt. | Hand-rolled validation: more code, more bugs. |
 | SQLAlchemy 2 + Alembic + psycopg 3 | Mainstream Postgres stack, migrations are required by "document DB decisions". | Raw SQL: fine at this size but migrations/testing become manual. |
-| PyMuPDF (`fitz`) | One library for PDF text, word boxes, page rendering to images, **true** redaction (removes underlying text), encryption/JS detection. **License is AGPL** — fine for a local learning tool; must be re-assessed for any commercial use. | `pypdf`+`pdfplumber`+`pdf2image`(needs Poppler): three dependencies, no true redaction. `pypdfium2`: permissive license, but no redaction. |
+| PyMuPDF (`fitz`) | One library for PDF text, word boxes, page rendering to images, **true** redaction (removes underlying text), encryption/JS detection. **License is AGPL** — fine for a local learning tool; must be re-assessed for any commercial use. **v0.6: pinned `>=1.27.2,<1.28`.** Its damage signals (06 "M1 intake rules") were probed on this exact line, and PyMuPDF 2.x adds numpy, onnxruntime, networkx, pymupdf-layout and pymupdf4llm as hard dependencies we do not need. | `pypdf`+`pdfplumber`+`pdf2image`(needs Poppler): three dependencies, no true redaction. `pypdfium2`: permissive license, but no redaction. |
 | Pillow | Image validation (`verify()`), decompression-bomb limit, EXIF stripping for derivatives. | None needed. |
 | Tesseract + `pytesseract` (M2) | **Decided (Q3, ADR-22):** the only OCR engine; word boxes + confidences; runs in the worker. **Not installed on this machine** — Windows installer with `eng` data needed before M2. | RapidOCR (pip-only). Cloud OCR is **forbidden** (PHI). |
 | Groq client (M4): official `groq` Python SDK **or** `httpx`, used by `agent/llm_client.py` only | Typed responses, tool-call parsing and retries for the **single** selected provider (ADR-07). Not an abstraction layer; no other provider is supported. Final choice SDK vs plain `httpx` is made in the M4 spike (step 7): the deciding criterion is whether tests can inject a scripted transport into the real client. | `httpx` directly (no SDK, ~60 more lines of request/response code) — acceptable since only one file uses it. |
@@ -358,6 +359,12 @@ automatic retry (a crashing parser would just crash again), the user may reproce
   M3 shows the combined worker too big or if the single-worker forgery risk (R-37) must be reduced.
 - **C — redaction in the supervisor (v0.3).** Cheaper and no model reload, but raw PHI lives in the API process and Presidio is
   bounded only by a cooperative budget. Superseded by your decision.
+
+**As built in M1 (v0.6) — three implementation choices the text above did not spell out:**
+- **JSON, not pickle, on the pipe.** The worker handles hostile input, so the supervisor never unpickles bytes it sent. Messages are length-capped JSON (`recv_bytes(max)`), accepted only as `{"kind":"result","value":…}` or `{"kind":"error","code":…}` with `code` from the closed set {`worker_memory_exceeded`, `worker_crashed`, `worker_protocol_error`}; `extraction_timeout` and `worker_isolation_unavailable` are supervisor-only. A target's exception is reported as `worker_crashed` **without its message**. Targets and results must therefore be JSON-serialisable (`"package.module:function"` plus JSON-able arguments).
+- **Scrubbed environment by allowlist.** The worker is spawned with only `PATH`, `PATHEXT`, `SYSTEMROOT`, `SYSTEMDRIVE`, `WINDIR`, `COMSPEC`, `TEMP`, `TMP`, `TESSERACT_CMD`, `PYTHONUTF8` plus explicit extras; `DATABASE_URL`, API keys and `*_PROXY` never reach it. Trade-off: the parent's `os.environ` is swapped for the few milliseconds of process creation, under a lock.
+- **Non-Windows fails closed.** `run_isolated` returns `worker_isolation_unavailable` off Windows instead of running the untested POSIX branch; the branch is added when it can be tested. The Job Object calls live in `app/win_job.py` (one extra file) so `isolation.py` stays platform-neutral.
+Verified on this machine: with the job close disabled, a grandchild process survives the kill; with it enabled, it does not (negative control, 2026-12-03). `ActiveProcessLimit` 3 = the worker plus two children; the third child fails with Windows error 1816.
 
 **Portability limits (stated, not abstracted):** Job Objects are Windows-only, so this MVP's isolation is **Windows-only
 as tested**. `isolation.py` contains one `if sys.platform == "win32"` branch with a POSIX branch (`resource.setrlimit`

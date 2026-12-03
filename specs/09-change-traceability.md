@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.5. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.6. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -172,6 +172,16 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | ADR | **ADR-12** (revised), **ADR-18** (revised), **ADR-27** (new — no redaction offsets in the DB), ADR-23 (storage location, `min_conf` dropped), ADR-25 (check codes) |
 | Acceptance criteria | **M1-AC7**, **M4-AC4**, **M4-AC9**, **M4-AC18** (new), **M7-AC1**, **M7-AC4**, **OBS-AC1/2/4/5/6/9/11**, **OBS-AC12** (new) |
 | **Chosen** | Table and column names (`redactions`, `pages`, `line_ocr`, `corrections`); the readable code for each V-* rule (V-* ids stay as spec/test references); ADR-25 check codes; `invalid_output` stores the last JSON-parseable draft (no row if nothing parsed); the final reviewed result is computed by `apply_corrections`, not stored; no reviewer free-text note (removes the need for Presidio in the API process; R-12 residual risk stated); corrections carry no new provenance; LLM-backed rails recorded as `llm_call` events beside the `guardrail` decision; provider/model/price version/trace schema version moved into `config_snapshot`; cost computed at report time; recognizer-level redaction breakdown kept only in eval reports; `audit_log` index on target; trace schema version bumped to 2 |
+
+### D11 (v0.6) — M1 intake rules made exact
+| Item | Mapping |
+|------|---------|
+| **Asked** | Approve P1 and P3–P8 of the M1 test plan (`docs/test-plans/m1.md`). **P3:** reject PDFs PyMuPDF reports as repaired *or structurally damaged*, and define exactly how the implementation detects this — do not assume every repair is detectable. **P2:** one code, `image_too_large`, for both the big-image and the bomb case, "but don't assume dimension checks alone solve every image bomb". **P9:** require `%PDF-` at byte zero for the MVP and document it as a deliberate compatibility restriction |
+| Specs | **06 "M1 intake rules"** (limits, codes, type detection, PDF damage signals 1–9, image layers 1–5), M1 scope, AC2/AC3/AC6/AC9; **01** dependency row (PyMuPDF pin); **03** `documents.label`; `docs/test-plans/m1.md` |
+| ADR | none new — intake rules are milestone-level; ADR-19 (worker, limits) and ADR-06 (originals) apply unchanged |
+| Acceptance criteria | **M1-AC2, M1-AC3, M1-AC6, M1-AC9** (reworded), M1-AC8/AC10 unchanged |
+| Evidence | Three probes run 2026-12-03 on PyMuPDF 1.27.2.3 / MuPDF 1.27.2 and Pillow 13: truncation and a broken `startxref` set `is_repaired`; a corrupt page content stream and corrupt JPEG data inside a PDF **do not** (they surface only as MuPDF warnings, the latter only after rendering); a missing `/Pages` tree gives 0 pages with no repair flag; Pillow warns (not errors) between 1× and 2× its pixel limit; opening an image reads only the header; `load()` misses a bad PNG chunk checksum, `verify()` catches it (and truncation) for PNG but is a no-op for JPEG (**corrected in step 3**: the first probe wrongly concluded that `verify()` misses truncation — it had never called it); oversized PNG text chunks are refused by Pillow; owner-password-only PDFs show `is_encrypted` false and `needs_pass` 0, only the trailer `/Encrypt` entry reveals them |
+| **Chosen** | **Strict warning rule** (any MuPDF warning during intake rejects — may false-reject a real PDF with a harmless warning; relaxable only by a recorded allowlist). **Multi-frame images rejected** as `unsupported_type` (new rule, not requested — please veto if unwanted). **PyMuPDF pinned to 1.27.2** because 2.x brings numpy/onnxruntime/networkx and others (an environment correction: 2.2 was briefly installed in the venv, then removed). `503 intake_unavailable` for worker failure; a file without `%PDF-` at byte zero and no other known signature is `415 unsupported_type`. Page render-size cap deferred to M2 |
 
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).

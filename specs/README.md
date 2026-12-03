@@ -1,6 +1,6 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.5 — awaiting review. M0 (foundations) is implemented; M1 onward has not started.**
+**Status of this folder: DRAFT v0.6 — M0 (foundations) is implemented; M1 spec approved 2026-12-03, implementation starting; M2 onward has not started.**
 
 These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
 fixed first (with your approval), then the code.
@@ -26,6 +26,11 @@ Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object pr
 Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
 
 ## Change log
+
+**v0.6, M1 start — intake rules made exact (D11 in [09](09-change-traceability.md))**
+- **06 M1:** new "M1 intake rules" subsection — limits, typed codes with HTTP status (`413`/`415`/`422`/`503`), type detection, the nine-step PDF damage-detection order with the probe evidence behind each signal (`is_repaired` alone misses corrupt content streams and corrupt embedded image data), the four-layer image-bomb handling (header pixels first, Pillow's guard tightened, multi-frame rejected, full decode), and the stated limits of both. `%PDF-` required at byte zero (deliberate restriction). M1 scope adds `GET /documents/{id}/original`, the request-logging middleware and generated-only labels; AC2/AC3/AC6/AC9 reworded.
+- **01:** PyMuPDF pinned to the 1.27.2 line (2.x pulls in numpy, onnxruntime, networkx and more). **03:** `documents.label` is generated only.
+- **Versions:** 01, 03, 06, 09 and this README now `v0.6`; 00 stays v0.4; 02, 04, 05, 07, 08 stay v0.5 (unchanged).
 
 **v0.5, before M1 — schema and trace simplification (D10 in [09](09-change-traceability.md))**
 - **Database (03):** 9 tables / ~75 columns → **7 tables / 55 columns**. `document_pages` + `redaction_records` → one `redactions` row per run (pages as jsonb, `line_ocr` per-line OCR mean, no `min_conf`); **no redaction offsets or lengths stored** (ADR-27); `field_corrections` folded into `reviews.corrections` (several reviews per result, latest wins, no free-text note, final result computed); run rollup counters removed; `documents` and `processing_runs` trimmed. ADR-12 revised.

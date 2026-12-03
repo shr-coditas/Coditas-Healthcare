@@ -11,7 +11,8 @@ Status: ✅ done (evidence recorded) · ⏸ waiting on something · ⬜ not star
 |-----------|--------|-------|
 | Specs v0.4 (Draft) | ✅ | Decisions D1–D9 + review answers, `specs/09-change-traceability.md` |
 | **M0 Foundations** | ✅ | all ACs pass; manual dashboard check confirmed by you (2026-12-02); committed |
-| M1 Upload and intake validation | ⬜ | **next**: write the M1 test plan for approval before code |
+| Specs v0.5 (D10 simplification) | ✅ | 7 tables / 55 columns, trace schema 2, readable rule codes; committed `91b20b2` (2026-12-02) |
+| M1 Upload and intake validation | 🔄 | spec v0.6 approved 2026-12-03. Steps 1–3 of 7 done: migration `0002_m1_intake` + models (39 schema tests); `isolation.py` + `win_job.py` (32 tests, AC8/AC10); magic-byte sniff, `worker/intake.py` validators and `pipeline/intake.py` (86 tests, AC2/AC3 unit level). 195 tests green on 2 consecutive full runs, ruff + mypy strict clean, no stray processes. Worst legitimate inputs (25 MP image, 15-page PDF) take about 1.7 s through the real worker vs the 10 s deadline. Next: step 4 routes + storage + atomicity (AC1, AC3–AC6, AC9) |
 | M2 Local text extraction | ⬜ | needs Tesseract installed |
 | M3 PHI detection and redaction | ⬜ | |
 | M4 LLM extraction + validation | ⬜ | needs `GROQ_API_KEY` in `.env` for the live spike |
