@@ -16,3 +16,37 @@
   color: #c62828;
   font-weight: 600;
 }
+.dropzone {
+  border: 2px dashed #999;
+  border-radius: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.dropzone.dragging {
+  border-color: #1565c0;
+  background: #e3f2fd;
+}
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.doc-table th,
+.doc-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #ddd;
+}
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #e8eaf6;
+  font-size: 0.8rem;
+}
+td > .badge:only-child {
+  margin-left: 0;
+}
+.badge.duplicate {
+  background: #fff3e0;
+}
