@@ -25,6 +25,24 @@ class Settings(BaseSettings):
     db_connect_timeout_s: int = 3
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     groq_api_key: SecretStr | None = None
+    # Intake limits (specs/06 "M1 intake rules"); configurable, not constants.
+    max_upload_bytes: int = 10 * 1024 * 1024
+    max_pdf_pages: int = 15
+    max_image_pixels: int = 25_000_000
+    intake_deadline_s: float = 10.0
+    intake_memory_cap_mb: int = 512
+    # Where originals live (specs/01 ADR-06): outside `frontend/` and any served path, gitignored.
+    storage_dir: Path = PROJECT_ROOT / "storage"
+
+    @property
+    def originals_dir(self) -> Path:
+        """`storage/originals/`: one file per document, named by its random storage key."""
+        return self.storage_dir / "originals"
+
+    @property
+    def upload_tmp_dir(self) -> Path:
+        """`storage/tmp/`: in-flight uploads, on the same volume as `originals/` so the final move is atomic."""
+        return self.storage_dir / "tmp"
 
 
 @lru_cache

@@ -11,6 +11,10 @@ dependencies = [
     "sqlalchemy>=2.0,<2.1",
     "alembic>=1.13,<2.0",
     "psycopg[binary]>=3.2,<4.0",
+    # M1 intake (specs/06 "M1 intake rules"): pinned to the 1.27.2 line, whose damage signals were probed; 2.x adds numpy/onnxruntime.
+    "pymupdf>=1.27.2,<1.28",
+    "pillow>=11.0",
+    "python-multipart>=0.0.34",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +26,7 @@ dev = [
     "mypy>=1.11",
     "faker>=28.0",
     "reportlab>=4.2,<5.0",
+    "psutil>=6.0",  # tests only: prove no worker/child process survives a kill (ADR-19)
 ]
 
 [build-system]
@@ -50,3 +55,8 @@ select = ["E", "F", "I", "B", "UP"]
 python_version = "3.12"
 strict = true
 packages = ["app"]
+
+# PyMuPDF ships no type stubs, so strict mode rejects every call into it. Relaxed for the one module that uses it.
+[[tool.mypy.overrides]]
+module = "app.worker.intake"
+disallow_untyped_calls = false

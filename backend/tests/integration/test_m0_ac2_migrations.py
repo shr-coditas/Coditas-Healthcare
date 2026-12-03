@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -24,12 +25,17 @@ def current_revision(engine: Engine) -> str | None:
         return connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
 
 
+def head_revision(config: Config) -> str | None:
+    """Newest revision in the migration scripts, so this test does not need editing every milestone."""
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
 @pytest.mark.db
 def test_m0_ac2_upgrade_downgrade_upgrade(test_engine: Engine, test_db_url: str) -> None:
     config = alembic_config(test_db_url)
     command.upgrade(config, "head")
-    assert current_revision(test_engine) == "0001_baseline"
+    assert current_revision(test_engine) == head_revision(config)
     command.downgrade(config, "base")
     assert current_revision(test_engine) is None
     command.upgrade(config, "head")
-    assert current_revision(test_engine) == "0001_baseline"
+    assert current_revision(test_engine) == head_revision(config)

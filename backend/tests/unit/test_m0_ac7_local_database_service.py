@@ -23,8 +23,9 @@ def test_m0_ac7_no_password_literal_in_compose() -> None:
 
 
 def test_m0_ac7_env_file_is_not_tracked_and_template_exists() -> None:
-    tracked = subprocess.run(["git", "ls-files", ".env"], cwd=PROJECT_ROOT,
-                             capture_output=True, text=True, check=True).stdout
+    tracked = subprocess.run(
+        ["git", "ls-files", ".env"], cwd=PROJECT_ROOT, capture_output=True, text=True, check=True
+    ).stdout
     assert tracked.strip() == ""
     assert (PROJECT_ROOT / ".env.example").exists()
 
