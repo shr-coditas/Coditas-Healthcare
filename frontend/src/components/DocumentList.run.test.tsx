@@ -1,7 +1,19 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_ERROR_MESSAGES } from "../runMessages";
+import { MemoryRouter } from "react-router";
 import { DocumentList } from "./DocumentList";
+import { useDocumentList } from "../hooks/useDocumentList";
+
+/** The list as a page uses it: the hook polls and supplies the state, the component renders it. */
+function Harness({ refreshKey }: { refreshKey: number }) {
+  const { state, retry } = useDocumentList(refreshKey);
+  return (
+    <MemoryRouter>
+      <DocumentList state={state} onRetry={retry} />
+    </MemoryRouter>
+  );
+}
 
 function doc(over: Record<string, unknown>) {
   return {
@@ -23,22 +35,6 @@ function doc(over: Record<string, unknown>) {
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
-
-const runBody = {
-  id: "r1",
-  document_id: "d1",
-  status: "completed",
-  current_stage: "done",
-  error_code: null,
-  started_at: "2026-01-02T03:04:05Z",
-  finished_at: "2026-01-02T03:04:08Z",
-  extraction_summary: {
-    page_count: 1,
-    pages: [{ page_no: 1, text_source: "ocr", ocr_confidence: 88, line_count: 5, word_count: 20, rotation_corrected: 0, warnings: ["blank_page"], duration_ms: 100 }],
-    warnings: [],
-    ocr: { engine: "tesseract", version: "5.3.3" },
-  },
-};
 
 /** Flush promise callbacks after a (fake) timer advance. */
 async function tick(ms: number) {
@@ -63,7 +59,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
     ];
     const fetchMock = vi.fn().mockImplementation(async () => json({ items: answers[Math.min(fetchMock.mock.calls.length - 1, 2)] }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
 
     expect(await screen.findByText("queued")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -87,7 +83,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
   it.each(["completed", "failed"])("does not poll when the only documents are %s", async (status) => {
     const fetchMock = vi.fn().mockImplementation(async () => json({ items: [doc({ status, error_code: status === "failed" ? "worker_crashed" : null })] }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     await screen.findByText(status);
     await tick(10000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -97,7 +93,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
   it("does not poll the empty list or the error state", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ items: [] }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     await screen.findByText("No documents yet");
     await tick(10000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -106,7 +102,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
   it("clears the timer when unmounted and ignores a poll still in flight", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ items: [doc({ status: "running", current_stage: "text_extraction" })] }));
     vi.stubGlobal("fetch", fetchMock);
-    const { unmount } = render(<DocumentList refreshKey={0} />);
+    const { unmount } = render(<Harness refreshKey={0} />);
     await screen.findByText("running");
     expect(vi.getTimerCount()).toBe(1);
     unmount();
@@ -122,7 +118,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
       .mockRejectedValueOnce(new TypeError("network"))
       .mockResolvedValueOnce(json({ items: [doc({ status: "completed", current_stage: "done" })] }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     await screen.findByText("running");
     await tick(2000);
     expect(screen.getByText("running")).toBeInTheDocument(); // list survives, no error banner
@@ -139,7 +135,7 @@ describe("DocumentList status and polling (M2-AC8)", () => {
       .mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)))
       .mockResolvedValue(json({ items: [doc({ status: "completed" })] }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     await screen.findByText("running");
     await tick(2000); // poll #1 starts and hangs
     await tick(4000); // two more ticks: skipped
@@ -168,7 +164,7 @@ describe("DocumentList status rendering (M2)", () => {
         }),
       ),
     );
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     const row = async (label: string) => (await screen.findByText(label)).closest("tr")!;
     expect(within(await row("doc-aaaaaa")).getByText("queued")).toHaveClass("status-queued");
     const running = await row("doc-bbbbbb");
@@ -183,87 +179,8 @@ describe("DocumentList status rendering (M2)", () => {
 
   it.each(Object.entries(RUN_ERROR_MESSAGES))("shows the explanation for failure code %s in the list", async (code, message) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ items: [doc({ status: "failed", error_code: code })] })));
-    render(<DocumentList refreshKey={0} />);
+    render(<Harness refreshKey={0} />);
     expect(await screen.findByText(code)).toBeInTheDocument();
     expect(screen.getByText(message)).toBeInTheDocument();
-  });
-});
-
-describe("DocumentList row detail (M2)", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  function stubApi(runAnswer: () => Response = () => json(runBody), items: unknown[] = [doc({ status: "completed", current_stage: "done" })]) {
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url === "/api/documents") return json({ items });
-      if (url.endsWith("/events")) return json([{ seq: 1, parent_seq: null, event_type: "stage", name: "text_extraction", outcome: "ok", error_code: null, attempt: null, duration_ms: 250, created_at: "2026-01-02T03:04:05Z" }]);
-      return runAnswer();
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
-
-  it("has a keyboard-accessible toggle button with aria-expanded and fetches only on expand", async () => {
-    const fetchMock = stubApi();
-    render(<DocumentList refreshKey={0} />);
-    const button = await screen.findByRole("button", { name: "Show run details for doc-ab12cd" });
-    expect(button.tagName).toBe("BUTTON"); // native button: Enter and Space work
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(fetchMock).toHaveBeenCalledTimes(1); // list only
-
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(button).toHaveAccessibleName("Hide run details for doc-ab12cd");
-    expect(await screen.findByRole("table", { name: "Pages" })).toBeInTheDocument();
-    expect(button.getAttribute("aria-controls")).toBe(document.querySelector(".detail-row")!.id);
-    expect(fetchMock).toHaveBeenCalledWith("/api/runs/r1", expect.anything());
-    expect(fetchMock).toHaveBeenCalledWith("/api/runs/r1/events", expect.anything());
-
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("table", { name: "Pages" })).not.toBeInTheDocument();
-  });
-
-  it("has no toggle for a document without a run", async () => {
-    stubApi(undefined, [doc({ run_id: null })]);
-    render(<DocumentList refreshKey={0} />);
-    await screen.findByText("doc-ab12cd");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("shows the detail in a row directly under its document", async () => {
-    stubApi();
-    render(<DocumentList refreshKey={0} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Show run details/ }));
-    const detail = (await screen.findByRole("table", { name: "Pages" })).closest("tr")!;
-    expect(detail.previousElementSibling).toBe(screen.getByText("doc-ab12cd").closest("tr"));
-  });
-
-  it("shows an error state and a not-found state inside the detail", async () => {
-    stubApi(() => json({ error: "not_found" }, 404));
-    render(<DocumentList refreshKey={0} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Show run details/ }));
-    expect(await screen.findByText("This run no longer exists.")).toBeInTheDocument();
-  });
-
-  it("shows a server error inside the detail without breaking the list", async () => {
-    stubApi(() => new Response("boom", { status: 500 }));
-    render(<DocumentList refreshKey={0} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Show run details/ }));
-    expect(await screen.findByText("Could not load run details.")).toBeInTheDocument();
-    expect(screen.getByText("doc-ab12cd")).toBeInTheDocument();
-  });
-
-  it("renders no document text and no filename anywhere in the list or the open detail", async () => {
-    const polluted = {
-      ...runBody,
-      filename: "CANARY-Jane-Doe.pdf",
-      extraction_summary: { ...runBody.extraction_summary, text: "CANARY Hemoglobin 13.2", pages: [{ ...runBody.extraction_summary.pages[0], text: "CANARY" }] },
-    };
-    stubApi(() => json(polluted), [doc({ status: "completed", filename: "CANARY-Jane-Doe.pdf", text: "CANARY" })]);
-    const { container } = render(<DocumentList refreshKey={0} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Show run details/ }));
-    await screen.findByRole("table", { name: "Pages" });
-    expect(container.innerHTML).not.toContain("CANARY");
-    expect(container.querySelector("a")).toBeNull();
   });
 });

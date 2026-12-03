@@ -1,6 +1,6 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.11 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 implemented and automated checks green, awaiting your manual walk-through (you will do it later; extraction deadline now 120 s, D16); M2b (dashboard shell and document detail) is specified and waits for your approval to build (D17); M3 onward has not started.**
+**Status of this folder: DRAFT v0.11 — M0 (foundations) is implemented; M1 complete (implemented, automated checks green, manually verified by you 2026-12-03); M2 implemented and automated checks green, awaiting your manual walk-through (you will do it later; extraction deadline now 120 s, D16); M2b (dashboard shell and document detail, D17) is built and automated checks are green, awaiting your manual walk-through (`docs/manual-tests/m2b.md`); M3 onward has not started.**
 
 **Before M3:** the dashboard shell is now specified as **M2b** (see [06](06-milestones.md)); the cloud free-tier storage discussion stays **parked** until M2b is done ("Decision gate after M2" block in 06; nothing about storage is specified yet).
 

@@ -1,2 +1,62 @@
-:root { color-scheme: light; }
-body { margin: 0; }
+/* Design tokens (M2b): one place for colours, spacing, radius and type. Light theme only. */
+:root {
+  color-scheme: light;
+
+  --color-bg: #f5f6fb;
+  --color-surface: #ffffff;
+  --color-border: #e3e5ef;
+  --color-text: #1b1d2a;
+  --color-muted: #5b6075;
+
+  --color-primary: #5b3fd1;
+  --color-primary-soft: #efeafd;
+  --color-primary-text: #ffffff;
+
+  --color-good: #11785f;
+  --color-good-soft: #e1f5ee;
+  --color-warn: #8a4b00;
+  --color-warn-soft: #fff4e0;
+  --color-warn-border: #f0c98a;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fdecea;
+  --color-info: #1f4fb3;
+  --color-info-soft: #e8efff;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius: 12px;
+  --radius-pill: 999px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow: 0 1px 2px rgba(27, 29, 42, 0.06);
+  --sidebar-width: 244px;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font);
+  line-height: 1.45;
+}
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

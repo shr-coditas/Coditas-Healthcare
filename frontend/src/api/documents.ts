@@ -65,6 +65,30 @@ export async function uploadDocument(file: File, signal?: AbortSignal): Promise<
   return (await response.json()) as DocumentInfo;
 }
 
+/** A single-document request that failed. `status` is 0 for a network failure, 404 for an unknown or malformed id. */
+export class DocumentFetchError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`document request failed (${status || "network"})`);
+    this.name = "DocumentFetchError";
+    this.status = status;
+  }
+}
+
+/** GET /documents/{id}. An abort is rethrown unchanged; every other failure is a `DocumentFetchError`. */
+export async function fetchDocument(id: string, signal?: AbortSignal): Promise<DocumentInfo> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/documents/${encodeURIComponent(id)}`, { signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new DocumentFetchError(0);
+  }
+  if (!response.ok) throw new DocumentFetchError(response.status);
+  return (await response.json()) as DocumentInfo;
+}
+
 /** GET /documents (newest first, no pagination). Throws if the backend does not answer or answers with an error. */
 export async function fetchDocuments(signal?: AbortSignal): Promise<DocumentInfo[]> {
   const response = await fetch("/api/documents", { signal });
