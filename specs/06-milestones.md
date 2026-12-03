@@ -1,6 +1,6 @@
 ﻿# 06 — Implementation Milestones
 
-Status: Draft · Spec version: v0.6 (v0.6: M1 intake rules, codes and limits made exact, D11 in 09; v0.5: criteria aligned with the simplified schema and trace, D10 in 09). One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
+Status: Draft · Spec version: v0.7 (v0.7: M1 step 4 as built, D12 in 09; v0.6: M1 intake rules, codes and limits made exact, D11 in 09; v0.5: criteria aligned with the simplified schema and trace, D10 in 09). One milestone in flight at a time; each ends with your approval. Size: S ≈ small, M ≈ medium, L ≈ large.
 
 Every milestone includes: updated specs, tests named after acceptance criteria (`test_m2_ac3_...`), a dashboard
 walk-through, and a PHI/security note. Dataset (07) grows only with what the milestone needs.
@@ -90,10 +90,10 @@ uploads cannot multiply memory; a second upload waits.
 |--------|------|------|
 | 413 | `file_too_large` | the upload exceeds `max_upload_bytes` (counted while streaming; reading stops at the limit) |
 | 415 | `unsupported_type` | detected content is not PDF/JPEG/PNG (including renamed `.exe`/`.txt`/`.docx`), a PDF without `%PDF-` at byte zero, or a multi-frame image |
-| 422 | `empty_file` · `too_many_pages` · `image_too_large` · `corrupt_file` · `encrypted_pdf` · `pdf_active_content` | see the rules below; `pdf_active_content` = JavaScript **or** embedded files |
+| 422 | `empty_file` (also: no `file` part, or a body that is not multipart; v0.7, D12) · `too_many_pages` · `image_too_large` · `corrupt_file` · `encrypted_pdf` · `pdf_active_content` | see the rules below; `pdf_active_content` = JavaScript **or** embedded files |
 | 503 | `intake_unavailable` | the isolated intake worker timed out, crashed, exceeded memory or could not be confined — the server's problem, not the file's. The audit detail carries the worker code (`extraction_timeout`, `worker_crashed`, `worker_memory_exceeded`, `worker_isolation_unavailable`) |
 
-Every rejection (including 503) writes one `audit_log` row `document_rejected` with `{"reason": "<code>"}` and no target;
+Every rejection (including 503) writes one `audit_log` row `document_rejected` with `{"reason": "<code>"}` and no target (503: `{"reason": "intake_unavailable", "worker_code": "<worker code>"}`; if that audit write itself fails the request fails closed with `500 internal_error`);
 no `documents` row, no file, no temporary file remains.
 
 **Type detection.** By magic bytes of the first bytes only: PDF = `%PDF-` at **byte zero**; PNG = 8-byte signature; JPEG =
@@ -128,6 +128,16 @@ M2 re-checks the text layer when it extracts text.
 4. **`verify()` then a full decode (`load()`)**, only after steps 1–3 pass — `corrupt_file` on failure. Each alone has a gap (tested, `test_m1_ac3_each_pillow_step_catches_what_the_others_miss`): opening reads only the header, so truncation goes unnoticed; `load()` does **not** check PNG chunk checksums (a PNG with a flipped checksum decoded fine); `verify()` catches truncation and bad checksums in a PNG but does nothing for a JPEG, where `load()` is the only check. *(Correction, 2026-12-03: an earlier version of this paragraph said `verify()` misses truncated PNG data. That came from a probe that never actually called `verify()`; the step-3 test showed the opposite.)* A ≤ 25 MP image decodes to at most about 100 MB (8-bit RGBA), within the memory cap.
 5. **What the pixel count does not cover, and what does:** metadata chunk bombs (compressed PNG text chunks) are stopped by Pillow's own text-chunk limits and become `corrupt_file` (probe: a 200 MB-inflating `zTXt` chunk is refused); everything is bounded by the 10 MiB upload cap; a stream that inflates past what the header declares decodes the declared size and ignores the rest (probe); a decoder that runs too long is killed at `intake_deadline_s`; native memory growth is stopped by the 512 MB cap. The last two are the backstop for anything not anticipated — proven by M1-AC8 with stand-in hung and memory-hog workers, **not** by feeding every possible decoder exploit (R-19 stays open).
 *Not checked in M1:* the pixel size of a PDF page when rendered at OCR resolution — a render pixel cap is an M2 concern (M2-AC6).
+
+**As built in step 4 (v0.7, D12 in 09).**
+- *Upload receiver:* the route is `async` and feeds `request.stream()` into python-multipart's `MultipartParser` (Starlette's `UploadFile` would spool the whole body before the route runs and so cannot stop at the limit). The file part may be at most `max_upload_bytes` (exactly 10 MiB accepted, +1 byte gives 413); the raw body is also cut at the limit plus a 64 KiB multipart-framing allowance. Only the first part named `file` is used; the client filename and `Content-Type` are never read. Bytes go to `storage/tmp/upload-<random>.part`, then are moved atomically (same volume) to `storage/originals/<uuid>`.
+- *Order and atomicity:* the file is moved into place first, then the `documents` + queued `processing_runs` + `audit_log` rows are inserted in one transaction; if the insert fails the file is removed and the answer is `500 internal_error`.
+- *Responses:* `POST /documents` gives 202 with the document object. `GET /documents` gives `{"items": [...]}`, newest first, no pagination. Document fields: `id, label, file_type, size_bytes, page_count, created_at, status, error_code, duplicate_of` (`status` and `error_code` from the latest run; `duplicate_of` computed at read time as the earliest document with the same SHA-256, `null` for that earliest copy). `sha256` and `storage_key` are never returned. `GET /documents/{id}/original` gives an attachment named `<label>.<pdf|jpg|png>`, the detected content type, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. A malformed or unknown id on `{id}` routes gives `404 {"error": "not_found"}`; an original missing on disk gives `500 internal_error` and no `original_accessed` row.
+- *Audit values:* `actor = local-user`, `target_type = document`; `document_uploaded` targets the document.
+- *`config_snapshot`:* `{"git_sha": "<HEAD or unknown>", "limits": {the five intake limits}}` and nothing else (a unit test with canary secrets proves none leak).
+- *Configuration:* new setting `storage_dir` (env `STORAGE_DIR`, default `<repo>/storage`, gitignored, outside any served path); `originals/` and `tmp/` live under it.
+- *Dependency:* `python-multipart` lower bound raised to `>=0.0.34` (`max_header_size`, so a 10 000-character client filename is an ignored header and not a rejection); imported as `python_multipart`.
+- *Known gap:* an unexpected exception inside the intake call returns Starlette's default 500 page, not the JSON `{"error": ...}` body (no catch-all handler yet).
 
 **Tests:** unit (each validator, with generated malformed fixtures), API (upload matrix incl. negative cases),
 integration (DB + filesystem atomicity: failed DB insert leaves no orphan file), canary (filename/metadata

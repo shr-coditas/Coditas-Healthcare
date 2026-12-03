@@ -1,6 +1,6 @@
 # 01 — MVP Scope and Architecture
 
-Status: Draft · Spec version: v0.6 (v0.6: PyMuPDF pinned to 1.27.2 line, M1 intake rules in 06 — D11 in 09; v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
+Status: Draft · Spec version: v0.7 (v0.7: M1 step 4 as built, D12 in 09; v0.6: PyMuPDF pinned to 1.27.2 line, M1 intake rules in 06 — D11 in 09; v0.5: redaction spans checked in memory only, ADR-25 check codes, stage 4 output — D10 in 09).
 
 ## 1. MVP scope (proposed)
 
@@ -234,7 +234,7 @@ OCR quality), never text.
 *What:* `storage/originals/<uuid>` outside any served path, DB keeps only the key + SHA-256. *Why:* keeps PHI-bearing
 blobs out of DB dumps/backups and out of the same table as derived data. *Alternative:* `bytea` in Postgres —
 transactional and one backup, but bloat and mixed sensitivity. *Trade-off:* file/DB can drift → intake writes the
-file first and the DB row second, and M8 adds a consistency check.
+file first and the DB row second, and M8 adds a consistency check. *As built (v0.7):* the directory is the `storage_dir` setting; uploads stream to `storage/tmp/` first and are moved to `originals/<uuid>` on the same volume.
 
 ### ADR-07 (revised v0.4, user-directed) One free provider, integrated directly — no provider abstraction layer
 *What:* the extraction component talks to **one** provider — **Groq**, model **`openai/gpt-oss-20b`** (free tier) — selected on the

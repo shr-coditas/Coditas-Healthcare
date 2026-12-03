@@ -1,6 +1,6 @@
 # Specifications — Healthcare Document Intelligence Harness
 
-**Status of this folder: DRAFT v0.6 — M0 (foundations) is implemented; M1 spec approved 2026-12-03, implementation starting; M2 onward has not started.**
+**Status of this folder: DRAFT v0.7 — M0 (foundations) is implemented; M1 spec approved 2026-12-03, M1 steps 1–4 of 7 implemented; M2 onward has not started.**
 
 These documents are the source of truth (CLAUDE.md §10). Code follows specs; if code and spec disagree, the spec is
 fixed first (with your approval), then the code.
@@ -26,6 +26,10 @@ Evidence and selection records live in `docs/experiments/` (ADR-19 Job Object pr
 Read in order 00 → 01 → 06 for the shortest path; 02–05, 07, 08 and 09 are reference.
 
 ## Change log
+
+**v0.7, M1 step 4 as built (D12 in [09](09-change-traceability.md))**
+- **06 M1:** `empty_file` also covers a missing `file` part or non-multipart body; the 503 audit detail carries `worker_code`; new "As built in step 4" block (streaming receiver, atomic order, response shapes, audit values, `config_snapshot`, `storage_dir`, `python-multipart >= 0.0.34`, known gap: no catch-all JSON 500). **03** audit values; **01** ADR-06 as built.
+- **Versions:** 01, 03, 06, 09 and this README now `v0.7`; 00 stays v0.4; 02, 04, 05, 07, 08 stay v0.5 (unchanged).
 
 **v0.6, M1 start — intake rules made exact (D11 in [09](09-change-traceability.md))**
 - **06 M1:** new "M1 intake rules" subsection — limits, typed codes with HTTP status (`413`/`415`/`422`/`503`), type detection, the nine-step PDF damage-detection order with the probe evidence behind each signal (`is_repaired` alone misses corrupt content streams and corrupt embedded image data), the four-layer image-bomb handling (header pixels first, Pillow's guard tightened, multi-frame rejected, full decode), and the stated limits of both. `%PDF-` required at byte zero (deliberate restriction). M1 scope adds `GET /documents/{id}/original`, the request-logging middleware and generated-only labels; AC2/AC3/AC6/AC9 reworded.

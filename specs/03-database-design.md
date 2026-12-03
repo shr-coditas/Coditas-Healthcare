@@ -1,6 +1,6 @@
 ﻿# 03 — Database Design (PostgreSQL)
 
-Status: Draft · Spec version: v0.6 (v0.6: `documents.label` is generated only). Tables are introduced **per milestone** via Alembic migrations — not all at once.
+Status: Draft · Spec version: v0.7 (v0.7: audit_log detail/target values as built, D12 in 09; v0.6: `documents.label` is generated only). Tables are introduced **per milestone** via Alembic migrations — not all at once.
 
 **v0.5 (schema simplification, D10 in 09):** 9 tables / ~75 columns → **7 tables / 55 columns**. `document_pages` and
 `redaction_records` merged into `redactions` (one row per run, pages as jsonb, no character offsets);
@@ -156,8 +156,8 @@ Indexes: `(run_id, seq)` (unique), `(run_id, event_type)`.
 | id | bigserial PK | |
 | actor | text NOT NULL | `local-user` (Q15) |
 | action | text NOT NULL CHECK in (document_uploaded, document_rejected, run_started, redacted_text_viewed, original_accessed, result_viewed, review_submitted, run_reprocessed) | |
-| target_type / target_id | text NULL / uuid NULL | null for `document_rejected` (nothing was stored) |
-| detail | jsonb NOT NULL DEFAULT '{}' | codes only, no PHI, e.g. `{"reason": "unsupported_type"}` |
+| target_type / target_id | text NULL / uuid NULL | null for `document_rejected` (nothing was stored); otherwise `target_type = document` for M1 actions (v0.7) |
+| detail | jsonb NOT NULL DEFAULT '{}' | codes only, no PHI, e.g. `{"reason": "unsupported_type"}`; a 503 rejection also carries `"worker_code"` (v0.7) |
 | created_at | timestamptz NOT NULL | |
 
 Index: `(target_type, target_id, created_at DESC)` for a record's history. Append-only by convention in the MVP; a DB

@@ -1,6 +1,6 @@
 # 09 — Change Traceability (v0.4)
 
-Status: Draft · Spec version: v0.6. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
+Status: Draft · Spec version: v0.7. Purpose: show, for each requested change, **exactly what was asked**, where it lives in
 the specs, which ADR records it, and which acceptance criteria prove it — and separate what you **explicitly asked for**
 from what I **chose** (so nothing inferred is presented as a requirement).
 
@@ -183,6 +183,15 @@ Each row: what you **asked**, where it landed, the ADR, and the acceptance crite
 | Evidence | Three probes run 2026-12-03 on PyMuPDF 1.27.2.3 / MuPDF 1.27.2 and Pillow 13: truncation and a broken `startxref` set `is_repaired`; a corrupt page content stream and corrupt JPEG data inside a PDF **do not** (they surface only as MuPDF warnings, the latter only after rendering); a missing `/Pages` tree gives 0 pages with no repair flag; Pillow warns (not errors) between 1× and 2× its pixel limit; opening an image reads only the header; `load()` misses a bad PNG chunk checksum, `verify()` catches it (and truncation) for PNG but is a no-op for JPEG (**corrected in step 3**: the first probe wrongly concluded that `verify()` misses truncation — it had never called it); oversized PNG text chunks are refused by Pillow; owner-password-only PDFs show `is_encrypted` false and `needs_pass` 0, only the trailer `/Encrypt` entry reveals them |
 | **Chosen** | **Strict warning rule** (any MuPDF warning during intake rejects — may false-reject a real PDF with a harmless warning; relaxable only by a recorded allowlist). **Multi-frame images rejected** as `unsupported_type` (new rule, not requested — please veto if unwanted). **PyMuPDF pinned to 1.27.2** because 2.x brings numpy/onnxruntime/networkx and others (an environment correction: 2.2 was briefly installed in the venv, then removed). `503 intake_unavailable` for worker failure; a file without `%PDF-` at byte zero and no other known signature is `415 unsupported_type`. Page render-size cap deferred to M2 |
 
+### D12 (v0.7) — M1 step 4 as built: choices the spec did not state
+| Item | Mapping |
+|------|---------|
+| **Asked** | "update progress doc and spec, then start step 5", after the step 4 report listed choices 1–6 for review (no change requested to any of them) |
+| Specs | **06** M1 codes table (`empty_file` also covers a missing `file` part or non-multipart body), audit detail for 503, new "As built in step 4" block; **03** `audit_log` target/detail values; **01** ADR-06 as built |
+| ADR | none new |
+| Acceptance criteria | none changed; M1-AC1, AC3–AC6 and the route-level AC9 items are now implemented at API level |
+| **Chosen** | No `file` part or non-multipart body gives `422 empty_file` (the test plan said "422 from FastAPI"; no new code added). 503 audit detail key `worker_code`. Audit-write failure on a rejection gives `500 internal_error` (fail closed). Actor `local-user`, `target_type` `document`. `config_snapshot` = git sha + the five limits. `storage_dir` setting. `python-multipart >= 0.0.34`. Malformed id gives 404, not 422. Missing original on disk gives 500 without an audit row. Known gap: no catch-all JSON 500 handler |
+
 ## 4. Review-round answers and remaining open questions after v0.4
 **Answered:** Groq key — you will create one (needed for the M4 spike); extra supervisor re-scan — **deferred**; single worker (alt. A) — **approved**; `en_core_web_lg` over the 1 GB cap — **rejected, cap not raised**; V-O1 — **warn only**; SDK vs `httpx` — SDK if a scripted transport can be injected into the real client, otherwise `httpx`; git — **commit locally** (no remote yet).
 **Confirmed in the next round:** severity split in 05 §3.1 (stop: V-S1 after retries, V-P1, budget/limit breach; reject: V-G1/G2/G3/G5, V-N1/N2/N4, V-S2, V-R1, V-C1; warnings stay warnings; only V-N3 and date ambiguity mark fields uncertain); **spaCy model: use `en_core_web_sm`**; CLAUDE.md §3/§6 updated to remove the provider-abstraction requirement (one direct Groq integration, no base class/registry/switch); remote: you will add it later.
@@ -203,6 +212,8 @@ Items 1 and 4 were **changed by your round-4 decisions** (D1, D2); items 3 and 8
 11. New IDs introduced: v0.3 — ADR-20, ADR-21, Q21, Q22, R-34, R-35, R-36, M0-AC6, M1-AC9, M1-AC10, M3-AC15, M4-AC15, M5b-AC11; **v0.4 — ADR-22, ADR-23, ADR-24, ADR-25, ADR-26, R-37, R-38, R-39, M0-AC7, M2-AC10, M2-AC11, M3-AC16–AC19, M4-AC16, M4-AC17, M5-AC10, M6-AC7, M6-AC8, OBS-AC11.**
 
 ## 6. Version-metadata check
+**v0.7 (D12):** 01, 03, 06, 09 and the README carry `Spec version: v0.7`; the rest are unchanged.
+
 **v0.5 (D10):** 01, 02, 03, 04, 05, 06, 07, 08 and 09 carry `Spec version: v0.5`; 00 stays v0.4 (unchanged). 05 keeps
 `schema_version` 1.1; 08's trace schema version is now **2**. New IDs in v0.5: ADR-27, M4-AC18, OBS-AC12.
 
